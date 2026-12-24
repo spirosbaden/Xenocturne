@@ -70,6 +70,10 @@ public partial class GameState : Node
 
     public void Save()
     {
+        // Headless autoplay runs (XENO_AUTOPLAY) are a test harness: they must
+        // never mutate the player's real save, so persistence is skipped there.
+        if (System.Environment.GetEnvironmentVariable("XENO_AUTOPLAY") == "1")
+            return;
         try
         {
             var data = new SaveData
