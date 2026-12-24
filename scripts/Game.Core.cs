@@ -377,7 +377,7 @@ public partial class Game : Node2D
     {
         if (early && !_waveActive && _waveTimer > 0f)
         {
-            int bonus = (int)_waveTimer; // early-summon bonus trimmed to keep income lean
+            int bonus = (int)(_waveTimer * 1.5f); // early-summon bonus, mid-tier
             if (bonus > 0)
             {
                 _fieldCoins += bonus;
@@ -410,8 +410,8 @@ public partial class Game : Node2D
         _finished = true;
         GD.Print($"[AUTOPLAY] VICTORY kills={_kills} lives={_lives}");
         _gs.ReportLevelCompleted(_level.Index);
-        // Only a third of unspent field coins flows to the armory fund.
-        int walletGain = (int)((_fieldCoins * 0.35f) + Balance.ClearBonus(_level.Index));
+        // Unspent field coins flow to the armory fund at a mid-tier share.
+        int walletGain = (int)((_fieldCoins * 0.45f) + Balance.ClearBonus(_level.Index));
         _gs.AddCoins(walletGain);
         Sfx.Play("win", -2f);
         int next = _level.Index + 1;

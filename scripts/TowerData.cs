@@ -75,9 +75,9 @@ public static class Balance
     // ---- Enemies: hp, speed, reward, leak damage, radius, armor ----
     public static readonly float[] EnemyHp = { 26f, 84f, 54f, 380f, 2700f, 560f, 130f, 150f };
     public static readonly float[] EnemySpeed = { 95f, 128f, 108f, 44f, 30f, 36f, 132f, 104f };
-    // Rewards kept lean: in-level coins must stay scarce enough that tower
-    // placement and upgrades are real decisions, not automatic.
-    public static readonly float[] EnemyReward = { 3f, 6f, 6f, 16f, 120f, 18f, 9f, 8f };
+    // Rewards tuned mid: scarce enough that placement and upgrades are real
+    // decisions, but no longer a squeeze (old-lean pass over-corrected).
+    public static readonly float[] EnemyReward = { 4f, 8f, 7f, 20f, 150f, 24f, 11f, 10f };
     public static readonly int[] EnemyLeak = { 1, 2, 1, 4, 10, 4, 2, 2 };
     public static readonly float[] EnemyRadius = { 12f, 16f, 14f, 26f, 46f, 24f, 15f, 18f };
     // Flat damage soak per hit; at least 25% of every hit still lands, so
@@ -98,10 +98,10 @@ public static class Balance
     public static int WaveCount(int idx) =>
         6 + Math.Min(6, idx / 6);
 
-    // In-level opening fund: ~2 basic towers, no more.
-    public static float StartCoins(int idx) => 200 + idx * 2;
+    // In-level opening fund: ~2.5 basic towers.
+    public static float StartCoins(int idx) => 250 + idx * 2;
     public const int Lives = 20;
-    public static int ClearBonus(int idx) => 30 + idx * 2;
+    public static int ClearBonus(int idx) => 35 + idx * 2;
 
     // Wave "budget" of spawn points
     public static float WaveBudget(int idx, int wave) =>
