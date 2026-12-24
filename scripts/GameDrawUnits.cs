@@ -77,7 +77,7 @@ public partial class Game : Node2D
         {
             ref readonly Enemy e = ref _enemies[i];
             if (!e.Active || e.S < -5f) continue;
-            float r = Balance.EnemyRadius[e.Kind];
+            float r = Balance.EnemyRadius[e.Kind] * (e.Scale > 0.01f ? e.Scale : 1f);
 
             switch (e.Kind)
             {
@@ -86,6 +86,9 @@ public partial class Game : Node2D
                 case (int)EnemyKind.Flyer: DrawFlyer(e, r); break;
                 case (int)EnemyKind.Tank: DrawTank(e, r); break;
                 case (int)EnemyKind.Leviathan: DrawLeviathan(e, r); break;
+                case (int)EnemyKind.Bulwark: DrawBulwark(e, r); break;
+                case (int)EnemyKind.Wraith: DrawWraith(e, r); break;
+                case (int)EnemyKind.Splitter: DrawSplitter(e, r); break;
             }
 
             // hit flash
@@ -195,6 +198,102 @@ public partial class Game : Node2D
         }
         // shadow on the ground below
         DrawCircle(new Vector2(e.Pos.X, e.Pos.Y + 6f), r * 0.7f, new Color(0f, 0f, 0f, 0.25f));
+    }
+
+    /// <summary>Armored walker: heavy plated silhouette, rim-lit seams.</summary>
+    private void DrawBulwark(Enemy e, float r)
+    {
+        var shell = new Vector2[7];
+        for (int i = 0; i < 7; i++)
+        {
+            float a = MathF.Tau * i / 7f + 0.4f;
+            float rr = r * (1f + 0.12f * MathF.Sin(i * 2.7f));
+            shell[i] = e.Pos + new Vector2(MathF.Cos(a), MathF.Sin(a) * 0.72f) * rr;
+        }
+        DrawColoredPolygon(shell, ColSil);
+        DrawPolyline(AppendClose(shell), new Color(ColRim.R, ColRim.G, ColRim.B, 0.60f), 2.5f);
+
+        // plate seams — armor reads at a glance
+        for (int i = 0; i < 3; i++)
+        {
+            float y = e.Pos.Y - r * 0.4f + i * r * 0.45f;
+            DrawLine(new Vector2(e.Pos.X - r * 0.7f, y), new Vector2(e.Pos.X + r * 0.7f, y),
+                new Color(ColRim.R, ColRim.G, ColRim.B, 0.35f), 1.5f);
+        }
+        // stubby armored legs
+        for (int i = 0; i < 4; i++)
+        {
+            float side = i < 2 ? -1f : 1f;
+            float lx = e.Pos.X + side * r * (0.45f + (i % 2) * 0.3f);
+            float sway = MathF.Sin(e.Phase * 1.4f + i * 2.1f) * 3f;
+            DrawLine(new Vector2(lx, e.Pos.Y + r * 0.4f), new Vector2(lx + sway, e.Pos.Y + r * 1.05f),
+                new Color(ColSil.R, ColSil.G, ColSil.B, 0.95f), 5f);
+        }
+    }
+
+    /// <summary>Elite flyer: shard body + regen halo while out of combat.</summary>
+    private void DrawWraith(Enemy e, float r)
+    {
+        float bob = MathF.Sin(e.Phase * 2.6f) * 6f;
+        Vector2 p = e.Pos + new Vector2(0, -26f + bob);
+
+        // regen halo: bright pulsing ring while it heals
+        if (e.NoHitT > 2.5f)
+        {
+            float pulse = 0.5f + 0.5f * MathF.Sin(_time * 6f);
+            DrawCircle(p, r * 1.7f, new Color(0.72f, 0.55f, 1f, 0.10f + 0.08f * pulse));
+            var ring = new Vector2[21];
+            for (int i = 0; i <= 20; i++)
+            {
+                float a = MathF.Tau * i / 20f;
+                ring[i] = p + new Vector2(MathF.Cos(a), MathF.Sin(a)) * r * 1.7f;
+            }
+            DrawPolyline(ring, new Color(0.78f, 0.62f, 1f, 0.35f + 0.25f * pulse), 2f);
+        }
+
+        // oriented shard body
+        Vector2 dir = LevelGenerator.DirectionAt(_level, Math.Max(0f, e.S));
+        float angle = MathF.Atan2(dir.Y, dir.X);
+        float ca = MathF.Cos(angle), sa = MathF.Sin(angle);
+        var body = new Vector2[]
+        {
+            new(r * 1.4f, 0), new(0, -r * 0.8f), new(-r * 1.1f, 0), new(0, r * 0.8f),
+        };
+        for (int i = 0; i < body.Length; i++) body[i] = p + Rot(body[i], ca, sa);
+        DrawColoredPolygon(body, new Color(0.30f, 0.22f, 0.45f, 0.88f));
+        DrawPolyline(AppendClose(body), new Color(0.78f, 0.62f, 1f, 0.60f), 2f);
+
+        // trailing wisps
+        for (int i = 0; i < 3; i++)
+        {
+            float x0 = p.X - r * 0.6f + i * r * 0.5f;
+            DrawLine(new Vector2(x0, p.Y + r * 0.4f),
+                new Vector2(x0 - 6f + MathF.Sin(e.Phase * 3f + i) * 4f, p.Y + r * 1.5f),
+                new Color(0.78f, 0.62f, 1f, 0.30f), 1.5f);
+        }
+        DrawCircle(new Vector2(e.Pos.X, e.Pos.Y + 6f), r * 0.6f, new Color(0f, 0f, 0f, 0.25f));
+    }
+
+    /// <summary>Splitting blob with fracture seams; shards reuse the look at smaller scale.</summary>
+    private void DrawSplitter(Enemy e, float r)
+    {
+        var pts = new Vector2[10];
+        for (int i = 0; i < 10; i++)
+        {
+            float a = MathF.Tau * i / 10f;
+            float rr = r * (1f + 0.22f * MathF.Sin(e.Phase * 4f + i * 1.9f));
+            pts[i] = e.Pos + new Vector2(MathF.Cos(a), MathF.Sin(a) * 0.85f) * rr;
+        }
+        DrawColoredPolygon(pts, ColSil);
+        DrawPolyline(AppendClose(pts), new Color(ColRim.R, ColRim.G, ColRim.B, 0.55f), 2f);
+
+        for (int i = 0; i < 3; i++)
+        {
+            float a = e.Phase * 0.7f + i * 2.1f;
+            DrawLine(e.Pos, e.Pos + new Vector2(MathF.Cos(a), MathF.Sin(a) * 0.85f) * r * 0.8f,
+                new Color(ColRim.R, ColRim.G, ColRim.B, 0.30f), 1.5f);
+        }
+        DrawCircle(e.Pos, r * 0.28f, new Color(ColRim.R, ColRim.G, ColRim.B, 0.5f));
     }
 
     private void DrawTank(Enemy e, float r)

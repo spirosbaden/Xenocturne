@@ -366,7 +366,7 @@ public static class LevelGenerator
         bool bossWave = (index + 1) % 10 == 0;
 
         var available = new List<EnemyKind>();
-        for (int k = 0; (int)k < (int)EnemyKind.Count - 1; k++)
+        for (int k = 0; k < (int)EnemyKind.Count; k++)
         {
             var kind = (EnemyKind)k;
             if (kind == EnemyKind.Leviathan) continue;

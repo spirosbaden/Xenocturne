@@ -39,6 +39,9 @@ public partial class Game : Node2D
         public float Lane;       // lateral offset so enemies don't stack
         public float AtkCd;
         public float Flash;
+        public float NoHitT;      // time since last damage (gates wraith regen)
+        public float Scale;      // splitter shards render smaller (set on spawn)
+        public bool Child;        // shards never split again
         public Vector2 Pos;
     }
 
@@ -234,6 +237,7 @@ public partial class Game : Node2D
         e = default;
         e.Active = true;
         e.Kind = (int)kind;
+        e.Scale = 1f; // `default` zeroes Scale; shards set their own below
         float hpMul = Balance.HpScale(_level.Index) * (1f + Math.Max(0, _waveIndex) * 0.05f);
         e.MaxHp = e.Hp = Balance.EnemyHp[(int)kind] * hpMul;
         e.Speed = Balance.EnemySpeed[(int)kind] * Balance.SpeedScale(_level.Index);
@@ -258,6 +262,31 @@ public partial class Game : Node2D
             _fieldCoins += (int)e.Reward;
             EmitSparks(e.Pos, 6, e.Kind);
             Sfx.KillThrottled();
+            if (!e.Child && e.Kind == (int)EnemyKind.Splitter) SplitShards(e);
+        }
+    }
+
+    /// <summary>Splitter death burst: two smaller shards inherit the lane.</summary>
+    private void SplitShards(Enemy parent)
+    {
+        float hpMul = Balance.HpScale(_level.Index) * (1f + Math.Max(0, _waveIndex) * 0.05f);
+        for (int i = 0; i < 2; i++)
+        {
+            int slot = AllocEnemy();
+            ref Enemy c = ref _enemies[slot];
+            c = default;
+            c.Active = true;
+            c.Kind = parent.Kind;
+            c.Child = true;
+            c.Scale = 0.55f;
+            c.S = parent.S + (i == 0 ? -14f : 14f);
+            c.MaxHp = c.Hp = Balance.EnemyHp[parent.Kind] * hpMul * 0.45f;
+            c.Speed = parent.Speed * 1.15f;
+            c.Reward = parent.Reward * 0.5f;
+            c.Phase = (float)_rand.NextDouble() * 10f;
+            c.Lane = parent.Lane + (i == 0 ? -8f : 8f);
+            c.Pos = LevelGenerator.PointAt(_level, Math.Max(0, c.S));
+            _activeEnemies++;
         }
     }
 

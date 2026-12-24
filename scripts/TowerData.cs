@@ -21,6 +21,9 @@ public enum EnemyKind
     Flyer = 2,
     Tank = 3,
     Leviathan = 4,
+    Bulwark = 5,   // armored walker: shrugs off rapid weak hits
+    Wraith = 6,    // elite flyer: regenerates unless kept under fire
+    Splitter = 7,  // bursts into two shards when killed
     Count
 }
 
@@ -69,24 +72,27 @@ public static class Balance
 
     public static float SellRefund(int invested) => (int)(invested * 0.7f);
 
-    // ---- Enemies: hp, speed, reward, leak damage, radius ----
-    public static readonly float[] EnemyHp = { 22f, 72f, 46f, 330f, 2700f };
-    public static readonly float[] EnemySpeed = { 95f, 128f, 108f, 44f, 30f };
-    public static readonly float[] EnemyReward = { 4f, 9f, 8f, 24f, 180f };
-    public static readonly int[] EnemyLeak = { 1, 2, 1, 4, 10 };
-    public static readonly float[] EnemyRadius = { 12f, 16f, 14f, 26f, 46f };
+    // ---- Enemies: hp, speed, reward, leak damage, radius, armor ----
+    public static readonly float[] EnemyHp = { 26f, 84f, 54f, 380f, 2700f, 560f, 130f, 150f };
+    public static readonly float[] EnemySpeed = { 95f, 128f, 108f, 44f, 30f, 36f, 132f, 104f };
+    public static readonly float[] EnemyReward = { 4f, 10f, 9f, 26f, 180f, 30f, 14f, 12f };
+    public static readonly int[] EnemyLeak = { 1, 2, 1, 4, 10, 4, 2, 2 };
+    public static readonly float[] EnemyRadius = { 12f, 16f, 14f, 26f, 46f, 24f, 15f, 18f };
+    // Flat damage soak per hit; at least 25% of every hit still lands, so
+    // armor pressures tower choice (heavy single shots vs rapid weak ones).
+    public static readonly float[] EnemyArmor = { 0f, 0f, 0f, 0f, 0f, 8f, 0f, 0f };
 
     // ---- Level difficulty curves (index = 0-based level) ----
 
     /// <summary>Enemy HP multiplier. Gentle early, steeper late.</summary>
     public static float HpScale(int idx) =>
-        1f + idx * 0.14f + (float)Math.Pow(Math.Max(0, idx - 40) / 55.0, 2.1) * 1.35f;
+        1f + idx * 0.16f + (float)Math.Pow(Math.Max(0, idx - 40) / 55.0, 2.1) * 1.5f;
 
     public static float SpeedScale(int idx) =>
-        Math.Min(1.5f, 1f + idx * 0.003f);
+        Math.Min(1.6f, 1f + idx * 0.004f);
 
     public static int WaveCount(int idx) =>
-        6 + Math.Min(8, idx / 15);
+        6 + Math.Min(9, idx / 12);
 
     public static float StartCoins(int idx) => 300 + idx * 2;
     public const int Lives = 20;
@@ -94,10 +100,10 @@ public static class Balance
 
     // Wave "budget" of spawn points
     public static float WaveBudget(int idx, int wave) =>
-        (9f + wave * 4.2f) * (1f + idx * 0.055f);
+        (10f + wave * 4.8f) * (1f + idx * 0.07f);
 
     // Unit prices inside a wave budget
-    public static readonly float[] WaveUnitCost = { 1f, 2.4f, 2.1f, 7.5f, 30f };
+    public static readonly float[] WaveUnitCost = { 1f, 2.4f, 2.1f, 7.5f, 30f, 9f, 4.5f, 5f };
 
     // Enemy kinds unlocked by level index
     public static bool KindAvailable(EnemyKind kind, int idx) => kind switch
@@ -106,6 +112,11 @@ public static class Balance
         EnemyKind.Stalker => idx >= 2,
         EnemyKind.Flyer => idx >= 6,
         EnemyKind.Tank => idx >= 10,
+        // New species join the roster every few sectors so late tracks demand
+        // upgrades and deliberate tower choices (armor / regen / splitting).
+        EnemyKind.Bulwark => idx >= 12,
+        EnemyKind.Wraith => idx >= 24,
+        EnemyKind.Splitter => idx >= 36,
         _ => false, // Leviathan only on boss waves (every 10th level)
     };
 

@@ -60,6 +60,13 @@ public partial class SmokeTest : SceneTree
                 { GD.PrintErr($"level {idx}: spot on path (dist={dPath:F1})"); failures++; }
             }
 
+            // roster gating: new species unlock at their announced sectors
+            bool bw = Balance.KindAvailable(EnemyKind.Bulwark, idx);
+            bool wr = Balance.KindAvailable(EnemyKind.Wraith, idx);
+            bool sp = Balance.KindAvailable(EnemyKind.Splitter, idx);
+            if (bw != (idx >= 12) || wr != (idx >= 24) || sp != (idx >= 36))
+            { GD.PrintErr($"level {idx}: enemy roster gating wrong (bulwark={bw}, wraith={wr}, splitter={sp})"); failures++; }
+
             // boss levels every 10 must contain a leviathan
             if ((idx + 1) % 10 == 0)
             {

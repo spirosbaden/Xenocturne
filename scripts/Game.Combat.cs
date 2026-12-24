@@ -15,8 +15,13 @@ public partial class Game : Node2D
             if (!e.Active) continue;
 
             e.Flash = Math.Max(0f, e.Flash - dt);
+            e.NoHitT += dt;
             e.Phase += dt * (1.5f + e.Speed * 0.02f);
             e.Pos = LevelGenerator.PointAt(_level, Math.Max(0f, e.S));
+
+            // Wraith: regenerates unless kept under fire — burst windows matter.
+            if (e.Kind == (int)EnemyKind.Wraith && e.NoHitT > 2.5f && e.Hp < e.MaxHp)
+                e.Hp = Math.Min(e.MaxHp, e.Hp + e.MaxHp * 0.07f * dt);
 
             // stasis slow
             float slow = 1f;
@@ -147,7 +152,9 @@ public partial class Game : Node2D
     {
         ref Enemy e = ref _enemies[slot];
         if (!e.Active) return;
-        e.Hp -= dmg;
+        e.NoHitT = 0f;
+        // Armor soaks flat damage but never fully nullifies a hit (min 25%).
+        e.Hp -= MathF.Max(dmg * 0.25f, dmg - Balance.EnemyArmor[e.Kind]);
         e.Flash = 0.09f;
         if (e.Hp <= 0f) KillEnemy(slot);
     }
