@@ -1,0 +1,7 @@
+.godot/
+bin/
+obj/
+build/
+*.user
+*.log
+export_presets.local.cfg

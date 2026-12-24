@@ -1,0 +1,115 @@
+# XENOCTURNE
+
+A tower defense game for Android/iOS built with **Godot 4.7.2 (C#)**.
+Visuals inspired by Another World: black silhouettes, geometric light lines,
+deep bass sound design. Everything is procedural — zero art/audio asset files,
+zero rights concerns.
+
+## Features
+
+- **150+ tracks**, procedurally generated with seeded RNG (track N is always the same).
+- First **50 tracks free**; beyond that a one-time purchase unlocks the next 25
+  (IAP stub ready for Google Play / Apple Store — see `scripts/Monetization.cs`).
+- Adding more tracks later: just raise `GameState.TotalLevels`.
+- **6 towers** inspired by Another World:
+  1. **Aegis Pillar** (Barrier/Pulse Emitter) — fast pulse shots + light barriers
+     that halt enemies on the path until they shatter.
+  2. **Resonance Crystal** (Overcharged Beam) — slow charge, then a piercing laser line.
+  3. **Silent Watcher** (Silhouette Marksman) — huge range, precise lethal plasma bolts.
+  4. **Stasis Node** (Stasis/Gravity Pod) — wireframe waves that slow enemies.
+  5. **Plasma Lobber** (Plasma Mortar) — lobs plasma spheres that leave burning light pools.
+  6. **Resonance Spire** (Resonance Spire) — no attack; links nearby pillars with light
+     lines and boosts their charge rate.
+- **5 enemy types**: Swarm (ground parasites), Stalkers (hopping quadrupeds with red
+  eyes), Flying Jellyfish (translucent, ignore barriers), Tanks, and the
+  Leviathan boss (every 10th track).
+- **Economy**: coins collected during battle convert to armory funds at the end,
+  spent on 5-tier upgrades per weapon in the Armory.
+- **Difficulty**: gentle curve, rising gradually track by track; boss tracks every 10.
+- **Audio**: fully synthesized at runtime (`scripts/Sfx.cs`) — bass hums, laser snaps,
+  ambient drone. No explosion noises.
+- **No UI on towers**: charge/upgrade level is shown via glow color/size only.
+
+## Requirements
+
+- Godot **4.7.2 (.NET edition)** — on this machine:
+  `I:\Tools\Godot\Godot_v4.7.2-stable_mono_win64\`
+- .NET SDK 8 or newer (already installed).
+- Android SDK (already installed) for APK exports.
+
+## Run on Windows
+
+1. Open Godot 4.7.2 (.NET) → **Import** → pick the project folder.
+2. Press **F5** to play.
+3. Or from a shell:
+
+```powershell
+& "I:\Tools\Godot\Godot_v4.7.2-stable_mono_win64\Godot_v4.7.2-stable_mono_win64_console.exe" --path I:\Sources\Personal\Xenocturne
+```
+
+## Compile
+
+```powershell
+cd I:\Sources\Personal\Xenocturne
+dotnet build
+```
+
+The Godot editor also builds automatically when the project is open.
+
+## Headless tests
+
+```powershell
+# validate all 160 generated tracks (paths, spots, waves, bosses, determinism)
+& "<godot console exe>" --headless --path . -s res://tools/SmokeTest.cs
+
+# autoplay: real gameplay with 9 debug towers (XENO_LEVEL is 1-based)
+$env:XENO_AUTOPLAY="1"; $env:XENO_LEVEL="25"
+& "<godot console exe>" --headless --path . res://scenes/Game.tscn --quit-after 20000
+Remove-Item Env:\XENO_AUTOPLAY; Remove-Item Env:\XENO_LEVEL
+```
+
+## Testing on Windows via emulator / BlueStacks
+
+- Export an APK (see `docs/EXPORT.md`) and install it in **BlueStacks**
+  (drag & drop / Install APK) or in the Android Emulator (Device Manager).
+- For fast iteration, run native on Windows (F5). Keyboard controls:
+  `1-6` pick tower, `Space` summon next wave, `F` speed, `Esc` pause.
+
+## Code layout
+
+```
+scripts/
+  GameState.cs       autoload: coins, tiers, progress, IAP packs, save (user://)
+  TowerData.cs       BALANCE TABLES — every tunable number lives here
+  LevelGenerator.cs  seeded procedural paths / build spots / waves
+  Monetization.cs    IAP stub (DebugBypass=true during development)
+  Sfx.cs             procedural audio synth
+  Game.Core.cs       state, pools, wave flow (partial Game)
+  Game.Combat.cs     enemies / towers / shots / damage (partial Game)
+  Game.InputUi.cs    input, HUD, overlays (partial Game)
+  GameDraw.cs        background / path / FX rendering (partial Game)
+  GameDrawUnits.cs   towers / enemies / projectiles rendering (partial Game)
+  Ui.cs              button/label helpers + TowerBar
+  MainMenu.cs / LevelSelect.cs / Armory.cs
+tools/
+  SmokeTest.cs       headless validation
+scenes/              Main / LevelSelect / Armory / Game
+```
+
+## Performance notes
+
+- **Object pooling**: enemies, shots and sparks are struct arrays with free-lists —
+  zero allocations in the gameplay loop.
+- **Batched drawing**: everything is drawn inside a few `_Draw()` calls (one layer
+  per category) instead of hundreds of Node2D instances — stays at 60+ FPS even on
+  budget phones.
+- If you ever push 500+ simultaneous enemies, the next step is a MultiMeshInstance2D
+  for Swarms; the data is already in flat struct arrays, ready for it.
+
+## Balance tuning
+
+Everything lives in `scripts/TowerData.cs` (class `Balance`):
+
+- `HpScale`, `SpeedScale`, `WaveBudget`, `WaveCount` — difficulty curves.
+- `BuildCost` / `Range` / `Damage` / `Rate` per tower and per tier.
+- `EnemyHp` / `EnemySpeed` / `EnemyReward` / `EnemyLeak` per enemy type.
