@@ -131,7 +131,9 @@ public static class LevelGenerator
     /// <summary>Horizontal snake across the screen with alternating top/bottom bands.</summary>
     private static void PathMeander(List<Vector2> pts, RandomNumberGenerator rng, int index)
     {
-        int bends = 3 + (int)rng.RandiRange(0, 3) + Math.Min(3, index / 35);
+        // Turns grow with progress: +1 bend every 5 sectors, capped at +5,
+        // so early tracks run 4-7 turns and late tracks up to 12.
+        int bends = 4 + (int)rng.RandiRange(0, 3) + Math.Min(5, index / 5);
         float yMin = FieldTop + 90f, yMax = FieldBottom - 90f;
         pts.Add(new Vector2(OffL, rng.RandfRange((yMin + yMax) * 0.5f - 140f, (yMin + yMax) * 0.5f + 140f)));
         float step = (OffR - OffL) / (bends + 1f);
@@ -151,7 +153,7 @@ public static class LevelGenerator
     /// <summary>Lawn-mower: horizontal lanes joined by vertical connectors at the edges.</summary>
     private static void PathSwitchback(List<Vector2> pts, RandomNumberGenerator rng, int index)
     {
-        int lanes = 3 + (int)rng.RandiRange(0, 2) + Math.Min(2, index / 50); // 3..7
+        int lanes = 3 + (int)rng.RandiRange(0, 2) + Math.Min(2, index / 5); // 3..7, +1 lane per 5 sectors
         bool enterLeft = rng.Randf() < 0.5f;
         float xLo = rng.RandfRange(170f, 420f);
         float xHi = rng.RandfRange(ViewW - 420f, ViewW - 170f);
@@ -176,36 +178,43 @@ public static class LevelGenerator
         }
     }
 
-    /// <summary>U-turn: in on one side, fold back across the field, out again.</summary>
+    /// <summary>U-turn: in on one side, fold back across the field, out again.
+    /// Extra horizontal folds are added every few sectors so the route grows turns.</summary>
     private static void PathHairpin(List<Vector2> pts, RandomNumberGenerator rng, int index)
     {
         bool fromLeft = rng.Randf() < 0.5f;
         float yMin = FieldTop + 90f, yMax = FieldBottom - 90f;
-        float y1 = rng.RandfRange(yMin, yMax);
-        float y2 = rng.RandfRange(yMin, yMax);
+        int lanes = 2 + (int)Math.Min(3, index / 10); // 2..5 horizontal passes (folds)
+        var ys = new List<float> { rng.RandfRange(yMin, yMax) };
         int guard = 0;
-        while (Math.Abs(y2 - y1) < (yMax - yMin) * 0.35f && guard++ < 20)
-            y2 = rng.RandfRange(yMin, yMax);
-        float xTurn = fromLeft ? rng.RandfRange(ViewW * 0.55f, ViewW - 160f) : rng.RandfRange(160f, ViewW * 0.45f);
-        float xBack = fromLeft ? rng.RandfRange(160f, ViewW * 0.45f) : rng.RandfRange(ViewW * 0.55f, ViewW - 160f);
-        pts.Add(new Vector2(fromLeft ? OffL : OffR, y1));
-        pts.Add(new Vector2(xTurn, y1));
-        pts.Add(new Vector2(xTurn, y2));
-        pts.Add(new Vector2(xBack, y2));
-        int exit = (int)rng.RandiRange(0, 2);
-        if (exit == 0) pts.Add(new Vector2(fromLeft ? OffL : OffR, y2));        // fold back out the same edge
-        else if (exit == 1) pts.Add(new Vector2(fromLeft ? OffR : OffL, y2));   // continue across the field
-        else                                                                 // dive out through the bottom
+        while (ys.Count < lanes && guard++ < 40)
         {
-            pts.Add(new Vector2(xBack + rng.RandfRange(-120f, 120f), y2));
-            pts.Add(new Vector2(xBack, OffB));
+            float y = rng.RandfRange(yMin, yMax);
+            bool ok = true;
+            foreach (var q in ys)
+                if (Math.Abs(y - q) < (yMax - yMin) * 0.28f) { ok = false; break; }
+            if (ok) ys.Add(y);
         }
+        float xA = fromLeft ? rng.RandfRange(ViewW * 0.55f, ViewW - 160f) : rng.RandfRange(160f, ViewW * 0.45f);
+        float xB = fromLeft ? rng.RandfRange(160f, ViewW * 0.45f) : rng.RandfRange(ViewW * 0.55f, ViewW - 160f);
+
+        pts.Add(new Vector2(fromLeft ? OffL : OffR, ys[0]));
+        for (int i = 0; i < ys.Count; i++)
+        {
+            float xTurn = (i % 2 == 0) ? xA : xB;
+            pts.Add(new Vector2(xTurn, ys[i]));                         // turn point of this pass
+            if (i < ys.Count - 1) pts.Add(new Vector2(xTurn, ys[i + 1])); // vertical connector
+        }
+        // exit: extend past the last turn point, or dive out through the bottom
+        float xLast = ((ys.Count - 1) % 2 == 0) ? xA : xB;
+        if (rng.Randf() < 0.3f) pts.Add(new Vector2(xLast, OffB));
+        else pts.Add(new Vector2(fromLeft ? (xLast == xA ? OffR : OffL) : (xLast == xA ? OffL : OffR), ys[^1]));
     }
 
     /// <summary>Vertical snake: top/bottom entry with alternating left/right bands.</summary>
     private static void PathVertical(List<Vector2> pts, RandomNumberGenerator rng, int index)
     {
-        int bends = 3 + (int)rng.RandiRange(0, 2);
+        int bends = 4 + (int)rng.RandiRange(0, 2) + Math.Min(5, index / 5);
         bool fromTop = rng.Randf() < 0.5f;
         float xMin = 240f, xMax = ViewW - 240f;
         float startY = fromTop ? OffT : OffB;
@@ -240,15 +249,15 @@ public static class LevelGenerator
         else { start = Entry(rng.Randf() < 0.5f); end = Entry(rng.Randf() < 0.5f); }
         pts.Add(start);
 
-        int waypoints = 3 + (int)rng.RandiRange(0, 3); // 3..6 interior bends
+        int waypoints = 4 + (int)rng.RandiRange(0, 3) + Math.Min(5, index / 5); // 4..12 interior bends
         var placed = new List<Vector2>();
         int guard = 0;
-        while (placed.Count < waypoints && guard++ < 200)
+        while (placed.Count < waypoints && guard++ < 300)
         {
             var p = new Vector2(rng.RandfRange(180f, ViewW - 180f), rng.RandfRange(FieldTop + 70f, FieldBottom - 70f));
             bool ok = true;
             foreach (var q in placed)
-                if (p.DistanceTo(q) < 300f) { ok = false; break; }
+                if (p.DistanceTo(q) < 250f) { ok = false; break; }
             if (ok) placed.Add(p);
         }
         // connect in a shuffled-ish order for variety, keeping start->end flow
