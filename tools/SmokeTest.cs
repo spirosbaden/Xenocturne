@@ -54,6 +54,10 @@ public partial class SmokeTest : SceneTree
             {
                 if (s.X < 0 || s.X > 1920 || s.Y < 100 || s.Y > 950)
                 { GD.PrintErr($"level {idx}: spot out of bounds {s}"); failures++; }
+                // build spots must never sit on the route ribbon
+                float dPath = LevelGenerator.DistanceToPath(lvl, s);
+                if (dPath < LevelGenerator.SpotPathMin)
+                { GD.PrintErr($"level {idx}: spot on path (dist={dPath:F1})"); failures++; }
             }
 
             // boss levels every 10 must contain a leviathan

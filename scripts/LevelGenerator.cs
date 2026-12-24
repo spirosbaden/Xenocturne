@@ -260,7 +260,9 @@ public static class LevelGenerator
     {
         int targetSpots = 14 + Math.Min(6, index / 25);
         int attempts = 0;
-        while (level.Spots.Count < targetSpots && attempts < 400)
+        // Generous attempt budget: with exact path rejection (no more proxy skips)
+        // candidates that fall on parallel lanes get filtered out more often.
+        while (level.Spots.Count < targetSpots && attempts < 900)
         {
             attempts++;
             float t = rng.RandfRange(0.08f, 0.94f) * level.Length;
@@ -311,20 +313,18 @@ public static class LevelGenerator
 
     public static float DistanceToPath(LevelData level, Vector2 p)
     {
+        // Exact minimum distance to the polyline. A endpoint-average proxy is NOT
+        // safe here: on long segments (horizontal lanes) the proxy stays large even
+        // when p sits right on the segment, which let build spots land on the path.
         float best = float.MaxValue;
         for (int i = 0; i < level.Path.Length - 1; i++)
         {
-            float d = level.Path[i].DistanceTo(p) + level.Path[i + 1].DistanceTo(p);
-            // cheap proxy; refine with segment projection on the closest pair
-            if (d * 0.5f < best)
-            {
-                Vector2 a = level.Path[i], b = level.Path[i + 1];
-                Vector2 ab = b - a;
-                float len2 = ab.LengthSquared();
-                float t = len2 <= 0.0001f ? 0f : Math.Clamp((p - a).Dot(ab) / len2, 0f, 1f);
-                float proj = (a + ab * t).DistanceTo(p);
-                if (proj < best) best = proj;
-            }
+            Vector2 a = level.Path[i], b = level.Path[i + 1];
+            Vector2 ab = b - a;
+            float len2 = ab.LengthSquared();
+            float t = len2 <= 0.0001f ? 0f : Math.Clamp((p - a).Dot(ab) / len2, 0f, 1f);
+            float d = (a + ab * t).DistanceTo(p);
+            if (d < best) best = d;
         }
         return best;
     }
