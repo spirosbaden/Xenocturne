@@ -91,8 +91,10 @@ public static class Balance
     public static float SpeedScale(int idx) =>
         Math.Min(1.6f, 1f + idx * 0.004f);
 
+    // Waves grow from the very first sectors: +1 every 6 levels, capped at 12.
+    // (Level 10 already runs 7 waves instead of the old flat 6.)
     public static int WaveCount(int idx) =>
-        6 + Math.Min(9, idx / 12);
+        6 + Math.Min(6, idx / 6);
 
     public static float StartCoins(int idx) => 300 + idx * 2;
     public const int Lives = 20;
@@ -100,7 +102,7 @@ public static class Balance
 
     // Wave "budget" of spawn points
     public static float WaveBudget(int idx, int wave) =>
-        (10f + wave * 4.8f) * (1f + idx * 0.07f);
+        (10f + wave * 4.8f) * (1f + idx * 0.08f);
 
     // Unit prices inside a wave budget
     public static readonly float[] WaveUnitCost = { 1f, 2.4f, 2.1f, 7.5f, 30f, 9f, 4.5f, 5f };
