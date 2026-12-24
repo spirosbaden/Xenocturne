@@ -11,6 +11,7 @@ Xenocturne is a mobile-first tower defense game (Godot 4.7.2, C# / .NET 9) where
 - **6 tower systems** — Aegis Pillar (pulse + light barriers), Resonance Crystal (piercing beam), Silent Watcher (long-range marksman), Stasis Node (slow field), Plasma Lobber (splash + burning pools), Resonance Spire (support aura).
 - **8 enemy species with real mechanics** — Swarm, Stalker, Flyer, Tank, Leviathan boss, plus armored **Bulwark** (soaks rapid weak hits), regenerating **Wraith** (heals unless kept under fire) and splitting **Splitter** (bursts into shards on death). New species unlock every few sectors so late tracks demand upgrades and deliberate tower composition.
 - **The guardian at the goal** — a lone silhouette stands where the route ends, waving for help: calm halo when safe, panic and flinch as enemies close in, arms raised on victory. You are saving someone.
+- **Sector star rating** — clear a sector with every life intact for 3 stars (at least half the lives left = 2, any survival = 1); the best rating per sector is saved and drawn under each completed cell on the sector grid.
 - **Economy with teeth** — lean coin income in-level (scarce enough that placement and upgrades are decisions), armory wallet between runs, sequential sector unlock plus free/paid zone beyond sector 50.
 - **Built for phones** — object pooling, batched primitive drawing, `gl_compatibility` renderer, 1920×1080 landscape, touch-first input with debounce.
 

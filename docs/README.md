@@ -25,6 +25,9 @@ zero rights concerns.
   Leviathan boss (every 10th track).
 - **Economy**: coins collected during battle convert to armory funds at the end,
   spent on 5-tier upgrades per weapon in the Armory.
+- **Star rating per sector**: full lives at victory = 3 stars, half or more left = 2,
+  any survival = 1; the best rating is stored in the save and drawn under each
+  completed sector cell.
 - **Difficulty**: gentle curve, rising gradually track by track; boss tracks every 10.
 - **Audio**: fully synthesized at runtime (`scripts/Sfx.cs`) — bass hums, laser snaps,
   ambient drone. No explosion noises.
@@ -32,10 +35,15 @@ zero rights concerns.
 
 ## Requirements
 
-- Godot **4.7.2 (.NET edition)** — on this machine:
-  `I:\Tools\Godot\Godot_v4.7.2-stable_mono_win64\`
-- .NET SDK 8 or newer (already installed).
-- Android SDK (already installed) for APK exports.
+Everything below lives at **per-machine paths** — the `<...>` placeholders stand for
+whatever the current computer uses (examples from a verified setup in parentheses):
+
+- Godot **4.7.2 (.NET edition)** — `<godot console exe>`,
+  e.g. `E:\Tools\Godot\Godot_v4.7.2-stable_mono_win64\Godot_v4.7.2-stable_mono_win64_console.exe`
+- Godot **export templates** 4.7.2 mono (see `docs/EXPORT.md`)
+- .NET SDK 9 or newer
+- Android SDK + JDK 17+ for APK exports (see `docs/EXPORT.md`)
+- the project folder itself — `<project>`, e.g. `E:\Sources\Xenocturne`
 
 ## Run on Windows
 
@@ -44,13 +52,13 @@ zero rights concerns.
 3. Or from a shell:
 
 ```powershell
-& "I:\Tools\Godot\Godot_v4.7.2-stable_mono_win64\Godot_v4.7.2-stable_mono_win64_console.exe" --path I:\Sources\Personal\Xenocturne
+& "<godot console exe>" --path <project>
 ```
 
 ## Compile
 
 ```powershell
-cd I:\Sources\Personal\Xenocturne
+cd <project>
 dotnet build
 ```
 

@@ -5,21 +5,30 @@
 ### Install export templates
 
 In the Godot editor: **Editor → Manage Export Templates → Download and Install**
-(~700 MB, only needed once). Or download
-`Godot_v4.7.2-stable_export_templates.tpz` from the Godot GitHub releases and install it.
+(only needed once). Or download `Godot_v4.7.2-stable_mono_export_templates.tpz` from
+the Godot GitHub releases and unpack it into
+`%APPDATA%\Godot\export_templates\4.7.2.stable.mono\` — the template files sit directly
+in that folder, not in a `templates/` subfolder.
 
 ### Android
 
-1. You already have the Android SDK (`%LOCALAPPDATA%\Android\Sdk`).
-2. In Godot: **Editor → Editor Settings → Export → Android**:
-   - Android SDK Path: `C:\Users\SpirosBaden\AppData\Local\Android\Sdk`
-   - Debug keystore: already generated at `C:\Users\SpirosBaden\.godot\debug.keystore`
-     (alias `androiddebugkey`, store/key pass `android`); `export_presets.cfg`
-     in the project root already points to it. To regenerate:
+All paths below are **per machine** — `<...>` placeholders take whatever the current
+computer uses (examples from a verified setup in parentheses).
+
+1. Android SDK (`<android sdk>`, e.g. `C:\Program Files (x86)\Android\android-sdk`
+   or `%LOCALAPPDATA%\Android\Sdk`).
+2. JDK 17 or newer (`<jdk>`, e.g. `C:\Program Files (x86)\Android\openjdk\jdk-17.0.21.1`).
+3. In Godot: **Editor → Editor Settings → Export → Android** (these settings live per
+   machine in `%APPDATA%\Godot\editor_settings-4.x.tres`):
+   - Android SDK Path: `<android sdk>`
+   - Java SDK Path: `<jdk>`
+   - Debug keystore: `<keystore>` — any keystore with alias `androiddebugkey` and
+     store/key pass `android`. Generate one per machine, e.g. at
+     `E:\Tools\Xenocturne\debug.keystore`:
      ```powershell
-     & "C:\Program Files\Android\jdk\jdk-8.0.302.8-hotspot\jdk8u302-b08\bin\keytool.exe" -genkeypair -keystore "$env:USERPROFILE\.godot\debug.keystore" -storepass android -alias androiddebugkey -keypass android -keyalg RSA -keysize 2048 -validity 10000 -dname "CN=Android Debug,O=Android,C=US"
+     & "<jdk>\bin\keytool.exe" -genkeypair -keystore <keystore> -storepass android -alias androiddebugkey -keypass android -keyalg RSA -keysize 2048 -validity 10000 -dname "CN=Android Debug,O=Android,C=US"
      ```
-3. Export templates (4.7.2 stable mono) are already installed.
+4. Export templates (4.7.2 stable mono) installed — see "One-time setup" above.
 
 ### iOS
 
@@ -34,14 +43,16 @@ Set the app name to `Xenocturne`, package name to e.g. `com.yourname.xenocturne`
 Or run headless exports once presets exist (the output folder must exist first):
 
 ```powershell
-$godot = "I:\Tools\Godot\Godot_v4.7.2-stable_mono_win64\Godot_v4.7.2-stable_mono_win64_console.exe"
+# Per-machine paths — fill these in on whatever computer runs the export:
+$godot = "<godot console exe>"   # e.g. E:\Tools\Godot\Godot_v4.7.2-stable_mono_win64\Godot_v4.7.2-stable_mono_win64_console.exe
+$proj  = "<project>"             # e.g. E:\Sources\Xenocturne
 New-Item -ItemType Directory -Force -Path build | Out-Null
 
-# Android debug APK (verified working: build/xenocturne-debug.apk, ~115 MB with .NET runtime)
-& $godot --headless --path I:\Sources\Personal\Xenocturne --export-debug "Android" "build/xenocturne-debug.apk"
+# Android debug APK (verified working: build/xenocturne-debug.apk, ~360 MB with .NET runtime)
+& $godot --headless --path $proj --export-debug "Android" "build/xenocturne-debug.apk"
 
 # Android release (needs a release keystore configured in the preset)
-& $godot --headless --path I:\Sources\Personal\Xenocturne --export-release "Android" "build/xenocturne-release.apk"
+& $godot --headless --path $proj --export-release "Android" "build/xenocturne-release.apk"
 ```
 
 Notes:
@@ -58,7 +69,7 @@ Notes:
 - **Android Emulator**: Android Studio → Device Manager → create/launch an AVD
   (any phone system image you already have), then:
   ```powershell
-  & "$env:LOCALAPPDATA\Android\Sdk\platform-tools\adb.exe" install -r build\xenocturne.apk
+  & "<android sdk>\platform-tools\adb.exe" install -r build\xenocturne.apk
   ```
 
 ## 3. Monetization (before shipping)
