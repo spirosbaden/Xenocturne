@@ -20,6 +20,8 @@ public partial class GameState : Node
     public int[] TowerTier { get; } = new int[(int)TowerKind.Count];
     public int HighestCompleted { get; set; } = -1; // -1 = nothing completed yet (settable for tests/debug)
     public int PacksOwned { get; private set; } = 0;
+    /// <summary>Best star rating (0..3) per sector, earned by clearing with lives left.</summary>
+    public int[] Stars { get; } = new int[TotalLevels];
 
     private const string SavePath = "user://xenocturne_save.json";
 
@@ -30,6 +32,7 @@ public partial class GameState : Node
         public int[] TowerTier = new int[(int)TowerKind.Count];
         public int HighestCompleted = -1;
         public int PacksOwned = 0;
+        public int[] Stars = new int[TotalLevels];
     }
 
     public override void _Ready()
@@ -55,6 +58,9 @@ public partial class GameState : Node
                 TowerTier[i] = Clamp(data.TowerTier != null && i < data.TowerTier.Length ? data.TowerTier[i] : 0, 0, MaxTier);
             HighestCompleted = data.HighestCompleted;
             PacksOwned = Math.Max(0, data.PacksOwned);
+            if (data.Stars != null)
+                for (int i = 0; i < Math.Min(Stars.Length, data.Stars.Length); i++)
+                    Stars[i] = Clamp(data.Stars[i], 0, Balance.MaxStars);
         }
         catch (Exception e)
         {
@@ -72,6 +78,7 @@ public partial class GameState : Node
                 TowerTier = (int[])TowerTier.Clone(),
                 HighestCompleted = HighestCompleted,
                 PacksOwned = PacksOwned,
+                Stars = (int[])Stars.Clone(),
             };
             using var f = FileAccess.Open(SavePath, FileAccess.ModeFlags.Write);
             if (f == null)
@@ -137,6 +144,18 @@ public partial class GameState : Node
 
     public bool IsLevelCompleted(int index) => index <= HighestCompleted;
 
+    /// <summary>Records a victory: keeps the best star rating per sector and
+    /// advances the completion frontier. Saves only when something changed.</summary>
+    public void ReportVictory(int index, int stars)
+    {
+        if (index < 0 || index >= TotalLevels) return;
+        int s = Clamp(stars, 0, Balance.MaxStars);
+        bool changed = false;
+        if (s > Stars[index]) { Stars[index] = s; changed = true; }
+        if (index > HighestCompleted) { HighestCompleted = index; changed = true; }
+        if (changed) Save();
+    }
+
     /// <summary>Wipes the save: wallet, tower tiers, sector progress. The player
     /// starts again from sector 1 with the starting fund. (A production build with
     /// real IAP should keep PacksOwned instead of erasing purchased packs.)</summary>
@@ -146,6 +165,7 @@ public partial class GameState : Node
         for (int i = 0; i < TowerTier.Length; i++) TowerTier[i] = 0;
         HighestCompleted = -1;
         PacksOwned = 0;
+        Array.Clear(Stars, 0, Stars.Length);
         Save();
     }
 

@@ -113,6 +113,9 @@ public partial class Game : Node2D
 
         _overlayTitle = Ui.MakeLabel("", 52, Ui.Cyan, HorizontalAlignment.Center);
         _overlayInner.AddChild(_overlayTitle);
+        _overlayStars = new StarsRow { Radius = 20f, Gap = 14f };
+        _overlayStars.Visible = false;
+        _overlayInner.AddChild(_overlayStars);
         _overlayInfo = Ui.MakeLabel("", 28, Ui.Dim, HorizontalAlignment.Center);
         _overlayInner.AddChild(_overlayInfo);
 
@@ -122,10 +125,12 @@ public partial class Game : Node2D
         _overlayInner.AddChild(_overlayButtons);
     }
 
-    public void ShowOverlay(string title, string info, List<(string text, Action action)> buttons)
+    public void ShowOverlay(string title, string info, List<(string text, Action action)> buttons, int stars = -1)
     {
         _overlayTitle.Text = title;
         _overlayInfo.Text = info;
+        _overlayStars.Visible = stars >= 0;
+        if (stars >= 0) _overlayStars.Stars = stars;
         foreach (Node child in _overlayButtons.GetChildren()) child.QueueFree();
         foreach (var (text, action) in buttons)
         {

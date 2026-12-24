@@ -123,6 +123,7 @@ public partial class Game : Node2D
     private VBoxContainer _overlayBox;
     private VBoxContainer _overlayInner;
     private Label _overlayTitle, _overlayInfo;
+    private StarsRow _overlayStars;
     private HBoxContainer _overlayButtons;
     private int _selectedKind = -1;
     private Tower _selectedTower;
@@ -408,8 +409,9 @@ public partial class Game : Node2D
     private void Victory()
     {
         _finished = true;
-        GD.Print($"[AUTOPLAY] VICTORY kills={_kills} lives={_lives}");
-        _gs.ReportLevelCompleted(_level.Index);
+        int stars = Balance.StarsForLives(_lives, _level.Lives);
+        GD.Print($"[AUTOPLAY] VICTORY kills={_kills} lives={_lives} stars={stars}");
+        _gs.ReportVictory(_level.Index, stars);
         // Unspent field coins flow to the armory fund at a mid-tier share.
         int walletGain = (int)((_fieldCoins * 0.45f) + Balance.ClearBonus(_level.Index));
         _gs.AddCoins(walletGain);
@@ -425,8 +427,8 @@ public partial class Game : Node2D
         else if (next < GameState.TotalLevels)
             buttons.Insert(0, ("LOCKED — STORE", () => GetTree().ChangeSceneToFile("res://scenes/LevelSelect.tscn")));
         ShowOverlay("SECTOR CLEAR",
-            $"Field coins harvested: {_fieldCoins}\nAdded to armory fund: +{walletGain}",
-            buttons);
+            $"Lives left: {_lives}/{_level.Lives}\nField coins harvested: {_fieldCoins}\nAdded to armory fund: +{walletGain}",
+            buttons, stars);
     }
 
     private void Defeat()

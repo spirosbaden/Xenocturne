@@ -69,7 +69,10 @@ public partial class LevelSelect : Control
         for (int i = 0; i < GameState.TotalLevels; i++)
         {
             int idx = i;
+            var cell = new Control { CustomMinimumSize = new Vector2(140f, 92f) };
+            cell.MouseFilter = MouseFilterEnum.Ignore; // clicks belong to the button inside
             var b = new Button { CustomMinimumSize = new Vector2(140f, 92f) };
+            b.SetAnchorsPreset(Control.LayoutPreset.FullRect);
             b.AddThemeFontSizeOverride("font_size", 30);
             bool unlocked = _gs.IsLevelUnlocked(idx);
             bool done = _gs.IsLevelCompleted(idx);
@@ -94,12 +97,22 @@ public partial class LevelSelect : Control
             if (boss) b.AddThemeColorOverride("font_color", Ui.Amber);
 
             b.Pressed += () => OnCellPressed(idx, unlocked);
-            _grid.AddChild(b);
+            cell.AddChild(b);
+            if (done)
+            {
+                var row = new StarsRow { Stars = _gs.Stars[idx], Radius = 7f, Gap = 6f };
+                row.Size = new Vector2(StarsRow.Width(3, 7f, 6f), 7f * 2f);
+                row.Position = new Vector2((140f - row.Size.X) * 0.5f, 92f - row.Size.Y - 8f);
+                cell.AddChild(row);
+            }
+            _grid.AddChild(cell);
             _cells.Add(b);
         }
 
+        int totalStars = 0;
+        for (int i = 0; i < GameState.TotalLevels; i++) totalStars += _gs.Stars[i];
         _walletLabel.Text = $"ARMORY FUNDS  ◆ {_gs.Coins}";
-        _progressLabel.Text = $"completed {Math.Max(0, completed)} / {GameState.TotalLevels}    |    free sectors: 1-{GameState.FreeLevels}    |    * leviathan sector";
+        _progressLabel.Text = $"completed {Math.Max(0, completed)} / {GameState.TotalLevels}    |    stars {totalStars}/{GameState.TotalLevels * Balance.MaxStars}    |    free sectors: 1-{GameState.FreeLevels}    |    * leviathan sector";
     }
 
     private static void ApplyStyle(Button b, Color border, Color bg)

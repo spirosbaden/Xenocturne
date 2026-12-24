@@ -218,3 +218,54 @@ public partial class TowerBar : Control
         OnPick = i => game.ToggleKindSelection(i);
     }
 }
+
+/// <summary>
+/// Row of procedural rating stars: earned stars filled, the rest outlines.
+/// Purely decorative — ignores mouse so it never blocks the control beneath.
+/// </summary>
+public partial class StarsRow : Control
+{
+    public int Stars;
+    public int Max = 3;
+    public float Radius = 9f;
+    public float Gap = 8f;
+    public Color Earned = Ui.Amber;
+    public Color Empty = new(0.38f, 0.44f, 0.50f, 0.85f);
+
+    public static float Width(int count, float radius, float gap) =>
+        count * radius * 2f + (count - 1) * gap;
+
+    public override void _Ready()
+    {
+        MouseFilter = MouseFilterEnum.Ignore;
+        CustomMinimumSize = new Vector2(Width(Max, Radius, Gap), Radius * 2f);
+    }
+
+    public override void _Draw()
+    {
+        float x = (Size.X - Width(Max, Radius, Gap)) * 0.5f + Radius;
+        for (int i = 0; i < Max; i++)
+        {
+            bool earned = i < Stars;
+            DrawStar(this, new Vector2(x, Size.Y * 0.5f), Radius, earned ? Earned : Empty, earned);
+            x += Radius * 2f + Gap;
+        }
+    }
+
+    /// <summary>Five-point star: filled polygon plus outline (thin when filled, bolder when empty).</summary>
+    public static void DrawStar(CanvasItem ci, Vector2 c, float r, Color col, bool fill)
+    {
+        var pts = new Vector2[10];
+        for (int i = 0; i < 10; i++)
+        {
+            float a = -MathF.PI * 0.5f + i * MathF.PI / 5f;
+            float rr = (i & 1) == 0 ? r : r * 0.45f;
+            pts[i] = c + new Vector2(MathF.Cos(a), MathF.Sin(a)) * rr;
+        }
+        if (fill) ci.DrawColoredPolygon(pts, col);
+        var closed = new Vector2[11];
+        Array.Copy(pts, closed, 10);
+        closed[10] = pts[0];
+        ci.DrawPolyline(closed, col, fill ? 1f : 1.6f);
+    }
+}

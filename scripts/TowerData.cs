@@ -103,6 +103,17 @@ public static class Balance
     public const int Lives = 20;
     public static int ClearBonus(int idx) => 35 + idx * 2;
 
+    // Sector rating: stars earned on victory scale with the lives still standing.
+    // No leaks (full lives) = 3 stars, half or more left = 2, any survival = 1.
+    public const int MaxStars = 3;
+    public static int StarsForLives(int livesLeft, int maxLives)
+    {
+        if (maxLives <= 0 || livesLeft <= 0) return 0;
+        if (livesLeft >= maxLives) return 3;
+        if (livesLeft * 2 >= maxLives) return 2;
+        return 1;
+    }
+
     // Wave "budget" of spawn points
     public static float WaveBudget(int idx, int wave) =>
         (10f + wave * 4.8f) * (1f + idx * 0.08f);
