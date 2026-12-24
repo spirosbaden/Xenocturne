@@ -65,6 +65,7 @@ public partial class Game : Node2D
         DrawBarriers();
         DrawTowers();
         DrawEnemies();
+        DrawGuardian();
         DrawShots();
         DrawBeams();
         DrawSparks();
