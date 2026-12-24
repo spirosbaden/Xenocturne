@@ -137,6 +137,18 @@ public partial class GameState : Node
 
     public bool IsLevelCompleted(int index) => index <= HighestCompleted;
 
+    /// <summary>Wipes the save: wallet, tower tiers, sector progress. The player
+    /// starts again from sector 1 with the starting fund. (A production build with
+    /// real IAP should keep PacksOwned instead of erasing purchased packs.)</summary>
+    public void ResetProgress()
+    {
+        Coins = StartingCoins;
+        for (int i = 0; i < TowerTier.Length; i++) TowerTier[i] = 0;
+        HighestCompleted = -1;
+        PacksOwned = 0;
+        Save();
+    }
+
     public void PurchasePack()
     {
         PacksOwned++;

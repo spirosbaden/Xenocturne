@@ -7,6 +7,7 @@ public partial class MainMenu : Node2D
 {
     private float _time;
     private Vector2[] _stars;
+    private ColorRect _settings;
 
     public override void _Ready()
     {
@@ -46,6 +47,70 @@ public partial class MainMenu : Node2D
         var foot = Ui.MakeLabel("first 50 sectors are free — unlock more from the store", 22,
             new Color(Ui.Dim.R, Ui.Dim.G, Ui.Dim.B, 0.6f), HorizontalAlignment.Center);
         box.AddChild(foot);
+
+        BuildSettingsSubmenu();
+    }
+
+    /// <summary>Top-right SETTINGS submenu: holds the destructive RESET PROGRESS
+    /// action behind a confirmation dialog so a stray tap can never wipe a save.</summary>
+    private void BuildSettingsSubmenu()
+    {
+        var gear = Ui.MakeButton("SETTINGS", new Vector2(210f, 54f), 24, Ui.Dim);
+        gear.Position = new Vector2(1920f - 234f, 22f);
+        gear.Pressed += () => { Sfx.Play("tap"); _settings.Visible = !_settings.Visible; };
+        AddChild(gear);
+
+        _settings = new ColorRect
+        {
+            Color = new Color(0f, 0f, 0f, 0.62f),
+            MouseFilter = Control.MouseFilterEnum.Stop,
+            Visible = false,
+        };
+        _settings.SetAnchorsPreset(Control.LayoutPreset.FullRect);
+        AddChild(_settings);
+
+        var center = new CenterContainer();
+        center.SetAnchorsPreset(Control.LayoutPreset.FullRect);
+        _settings.AddChild(center);
+
+        var card = new PanelContainer();
+        card.AddThemeStyleboxOverride("panel", Ui.Box(Ui.Dim));
+        card.CustomMinimumSize = new Vector2(640f, 340f);
+        center.AddChild(card);
+
+        var cv = new VBoxContainer();
+        cv.AddThemeConstantOverride("separation", 20);
+        card.AddChild(cv);
+
+        cv.AddChild(Ui.MakeLabel("SETTINGS", 44, Ui.Cyan, HorizontalAlignment.Center));
+        cv.AddChild(Ui.MakeLabel("reset progress erases sectors, coins and weapon upgrades", 22,
+            Ui.Dim, HorizontalAlignment.Center));
+
+        var reset = Ui.MakeButton("RESET PROGRESS", new Vector2(380f, 72f), 30, new Color(0.95f, 0.30f, 0.25f));
+        var resetHolder = new CenterContainer();
+        resetHolder.AddChild(reset);
+        cv.AddChild(resetHolder);
+
+        var back = Ui.MakeButton("BACK", new Vector2(200f, 58f), 26, Ui.Dim);
+        back.Pressed += () => { Sfx.Play("tap"); _settings.Visible = false; };
+        var backHolder = new CenterContainer();
+        backHolder.AddChild(back);
+        cv.AddChild(backHolder);
+
+        var confirm = new ConfirmationDialog();
+        confirm.Title = "RESET PROGRESS";
+        confirm.DialogText = "Erase ALL progress?\nSectors, coins and weapon upgrades\nwill be reset to a fresh save.";
+        confirm.OkButtonText = "ERASE";
+        confirm.CancelButtonText = "CANCEL";
+        AddChild(confirm);
+
+        reset.Pressed += () => { Sfx.Play("tap"); confirm.PopupCentered(); };
+        confirm.Confirmed += () =>
+        {
+            GetNode<GameState>("/root/GameState").ResetProgress();
+            _settings.Visible = false;
+            Sfx.Play("shatter", -6f);
+        };
     }
 
     public override void _Process(double delta)
