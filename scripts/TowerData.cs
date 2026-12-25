@@ -1,3 +1,21 @@
+/*
+Όλες οι ρυθμίσεις ισορροπίας ζουν σε ένα αρχείο: scripts/TowerData.cs (class Balance) — «every tunable number lives here». Οι μοχλοί για να_make the game_ λίγο πιο εύκολο, με τρέχουσες τιμές:
+
+Μοχλός	Θέση	Τώρα	Εφέ μείωσης/αύξησης
+Lives	τ. 103	20	ζωές-αντοχή· αυξησέ το (π.χ. 25–30) για πιοWithMany περιθώριο λαθών. Τα αστέρια μένουν σχετικά (πλήρεις ζωές = 3)
+HpScale(idx)	τ. 90-91	1 + idx*0.16 + late-term*1.5	ρύθμιση HP εχθρών ανά τομέα· μείωσε το 0.16f (π.χ. 0.13) και το late-term 1.5f (π.χ. 1.0) για ηπιότερη καμπύλη
+WaveBudget(idx, wave)	τ. 118-119	(10 + wave*4.8) * (1 + idx*0.08)	πλήθος εχθρών ανά wave· μείωσε το 4.8f (π.χ. 4.4) ή το 0.08f (π.χ. 0.06) για λιγότερους εχθρούς
+EnemyLeak	τ. 81	{1,2,1,4,10,4,2,2}	ζωές που χάνεις ανά leak· μείωσε (π.χ. Leviathan 10→6)
+StartCoins(idx)	τ. 102	250 + idx*2	κεφάλαια έναρξης in-level· αύξησε (π.χ. 300) για περισσότερους πύργους από την αρχή
+SpeedScale(idx)	τ. 93-94	cap 1.6f	ταχύτητα εχθρών late· μείωσε το cap (π.χ. 1.35)
+Damage / BuildCost	τ. 36-39	—	δυνάμεις/κόστος πύργων· αύξησε damage ή μείωσε κόστος
+Συνδυασμός που πρότεινα για «λίγο πιο εύκολο» (μινιμάλ, ohne να σπάσει τη σχεδίαση):
+
+Lives 20 → 25
+HpScale: 0.16f → 0.13f
+WaveBudget: 4.8f → 4.4f
+StartCoins: 250 → 300
+*/
 using Godot;
 using System;
 
@@ -72,6 +90,18 @@ public static class Balance
 
     public static float SellRefund(int invested) => (int)(invested * 0.7f);
 
+    // ---- Armory: persistent between-run upgrades ----
+    // Each armory level strengthens the weapon (damage / barriers / pools / utility)
+    // and adds a slight silhouette variation (see DrawTowerIcon's level parameter).
+    // In-run coin tiers stay a separate axis and always price from the base tier.
+    public const int MaxArmoryLevel = 5;
+    public static float ArmoryPowerMul(int level) => 1f + 0.20f * level;
+    // Multiplies StasisSlow (lower = stronger slow) and SpireRateBuff respectively.
+    public static float ArmoryStasisSlowMul(int level) => 1f - 0.06f * level;
+    public static float ArmorySpireBuffMul(int level) => 1f + 0.12f * level;
+    public static int ArmoryUpgradeCost(TowerKind kind, int level) =>
+        (int)(Math.Round(BuildCost[(int)kind] * (1.5 + 0.9 * level) / 10.0) * 10);
+
     // ---- Enemies: hp, speed, reward, leak damage, radius, armor ----
     public static readonly float[] EnemyHp = { 26f, 84f, 54f, 380f, 2700f, 560f, 130f, 150f };
     public static readonly float[] EnemySpeed = { 95f, 128f, 108f, 44f, 30f, 36f, 132f, 104f };
@@ -99,7 +129,7 @@ public static class Balance
         6 + Math.Min(6, idx / 6);
 
     // In-level opening fund: ~2.5 basic towers.
-    public static float StartCoins(int idx) => 250 + idx * 2;
+    public static float StartCoins(int idx) => 280 + idx * 2;
     public const int Lives = 20;
     public static int ClearBonus(int idx) => 35 + idx * 2;
 

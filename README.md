@@ -12,7 +12,8 @@ Xenocturne is a mobile-first tower defense game (Godot 4.7.2, C# / .NET 9) where
 - **8 enemy species with real mechanics** — Swarm, Stalker, Flyer, Tank, Leviathan boss, plus armored **Bulwark** (soaks rapid weak hits), regenerating **Wraith** (heals unless kept under fire) and splitting **Splitter** (bursts into shards on death). New species unlock every few sectors so late tracks demand upgrades and deliberate tower composition.
 - **The guardian at the goal** — a lone silhouette stands where the route ends, waving for help: calm halo when safe, panic and flinch as enemies close in, arms raised on victory. You are saving someone.
 - **Sector star rating** — clear a sector with every life intact for 3 stars (at least half the lives left = 2, any survival = 1); the best rating per sector is saved and drawn under each completed cell on the sector grid.
-- **Economy with teeth** — lean coin income in-level (scarce enough that placement and upgrades are decisions), armory wallet between runs, sequential sector unlock plus free/paid zone beyond sector 50.
+- **Economy with teeth** — lean coin income in-level (scarce enough that placement and upgrades are decisions), sequential sector unlock plus free/paid zone beyond sector 50.
+- **Armory = permanent power** — wallet upgrades between runs stack up to 5 levels per weapon (+20% power each) and slightly reshape its silhouette; in-run upgrades stay coin-funded and separate, always pricing from the base tier (first upgrade = 80 for the basic tower). Enemy scaling grows so armory investment becomes mandatory deeper into the game.
 - **Built for phones** — object pooling, batched primitive drawing, `gl_compatibility` renderer, 1920×1080 landscape, touch-first input with debounce.
 
 ## Tech

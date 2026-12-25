@@ -17,7 +17,9 @@ public partial class GameState : Node
     public const int StartingCoins = 100; // fresh-save wallet so the player can immediately afford a weapon
 
     public int Coins { get; private set; } = 0;
-    public int[] TowerTier { get; } = new int[(int)TowerKind.Count];
+    /// <summary>Persistent armory level per weapon (0..MaxArmoryLevel): the between-run
+    /// power axis. In-run coin tiers are separate and always start from the base tier.</summary>
+    public int[] ArmoryLevel { get; } = new int[(int)TowerKind.Count];
     public int HighestCompleted { get; set; } = -1; // -1 = nothing completed yet (settable for tests/debug)
     public int PacksOwned { get; private set; } = 0;
     /// <summary>Best star rating (0..3) per sector, earned by clearing with lives left.</summary>
@@ -29,7 +31,8 @@ public partial class GameState : Node
     private class SaveData
     {
         public int Coins;
-        public int[] TowerTier = new int[(int)TowerKind.Count];
+        public int[] ArmoryLevel = new int[(int)TowerKind.Count];
+        public int[] TowerTier; // legacy saves (pre armory rework), migrated on load
         public int HighestCompleted = -1;
         public int PacksOwned = 0;
         public int[] Stars = new int[TotalLevels];
@@ -54,8 +57,9 @@ public partial class GameState : Node
             var data = JsonSerializer.Deserialize<SaveData>(f.GetAsText(), new JsonSerializerOptions { IncludeFields = true });
             if (data == null) return;
             Coins = Math.Max(0, data.Coins);
-            for (int i = 0; i < TowerTier.Length; i++)
-                TowerTier[i] = Clamp(data.TowerTier != null && i < data.TowerTier.Length ? data.TowerTier[i] : 0, 0, MaxTier);
+            int[] legacy = data.ArmoryLevel != null ? data.ArmoryLevel : data.TowerTier;
+            for (int i = 0; i < ArmoryLevel.Length; i++)
+                ArmoryLevel[i] = Clamp(legacy != null && i < legacy.Length ? legacy[i] : 0, 0, Balance.MaxArmoryLevel);
             HighestCompleted = data.HighestCompleted;
             PacksOwned = Math.Max(0, data.PacksOwned);
             if (data.Stars != null)
@@ -79,7 +83,7 @@ public partial class GameState : Node
             var data = new SaveData
             {
                 Coins = Coins,
-                TowerTier = (int[])TowerTier.Clone(),
+                ArmoryLevel = (int[])ArmoryLevel.Clone(),
                 HighestCompleted = HighestCompleted,
                 PacksOwned = PacksOwned,
                 Stars = (int[])Stars.Clone(),
@@ -166,7 +170,7 @@ public partial class GameState : Node
     public void ResetProgress()
     {
         Coins = StartingCoins;
-        for (int i = 0; i < TowerTier.Length; i++) TowerTier[i] = 0;
+        for (int i = 0; i < ArmoryLevel.Length; i++) ArmoryLevel[i] = 0;
         HighestCompleted = -1;
         PacksOwned = 0;
         Array.Clear(Stars, 0, Stars.Length);
@@ -179,23 +183,24 @@ public partial class GameState : Node
         Save();
     }
 
-    // ---------- upgrades ----------
+    // ---------- armory (persistent between-run power axis) ----------
 
+    /// <summary>Wallet cost of the next armory level for a weapon (-1 when maxed).</summary>
     public int UpgradeCost(TowerKind kind)
     {
-        int tier = TowerTier[(int)kind];
-        if (tier >= MaxTier) return -1;
-        return Balance.UpgradeCost(kind, tier);
+        int level = ArmoryLevel[(int)kind];
+        if (level >= Balance.MaxArmoryLevel) return -1;
+        return Balance.ArmoryUpgradeCost(kind, level);
     }
 
-    public bool CanUpgrade(TowerKind kind) => TowerTier[(int)kind] < MaxTier;
+    public bool CanUpgrade(TowerKind kind) => ArmoryLevel[(int)kind] < Balance.MaxArmoryLevel;
 
     public bool TryUpgrade(TowerKind kind)
     {
         int cost = UpgradeCost(kind);
         if (cost < 0) return false;
         if (!TrySpendCoins(cost)) return false;
-        TowerTier[(int)kind]++;
+        ArmoryLevel[(int)kind]++;
         Save();
         return true;
     }

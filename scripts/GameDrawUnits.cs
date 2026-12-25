@@ -18,7 +18,7 @@ public partial class Game : Node2D
             float tierGlow = 6f + t.Tier * 4f;
             DrawCircle(t.Pos, tierGlow + 26f, new Color(accent.R, accent.G, accent.B, 0.05f + 0.02f * t.Tier));
 
-            TowerBar.DrawTowerIcon(this, t.Pos, t.Kind, accent, 1f, t.Anim);
+            TowerBar.DrawTowerIcon(this, t.Pos, t.Kind, accent, 1f, t.Anim, _gs.ArmoryLevel[(int)t.Kind]);
 
             // charge glow (pulse/mortar readiness)
             float period = Balance.Rate[(int)t.Kind] > 0f ? 1f / (Balance.Rate[(int)t.Kind] * Balance.RateMul(t.Tier)) : 1f;

@@ -23,8 +23,10 @@ zero rights concerns.
 - **5 enemy types**: Swarm (ground parasites), Stalkers (hopping quadrupeds with red
   eyes), Flying Jellyfish (translucent, ignore barriers), Tanks, and the
   Leviathan boss (every 10th track).
-- **Economy**: coins collected during battle convert to armory funds at the end,
-  spent on 5-tier upgrades per weapon in the Armory.
+- **Economy / Armory**: coins collected during battle convert to armory funds at the end.
+  The Armory buys *permanent* power levels per weapon (up to 5, +20% each) that also
+  slightly reshape its silhouette; in-run upgrades are coin-funded and a separate axis,
+  always pricing from the base tier (first upgrade = 80 for the basic tower).
 - **Star rating per sector**: full lives at victory = 3 stars, half or more left = 2,
   any survival = 1; the best rating is stored in the save and drawn under each
   completed sector cell.

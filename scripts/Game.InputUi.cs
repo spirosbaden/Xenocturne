@@ -290,7 +290,7 @@ public partial class Game : Node2D
         var t = new Tower
         {
             Kind = kind,
-            Tier = _gs.TowerTier[(int)kind],
+            Tier = 0, // in-run coin tiers always start at the base tier; armory power is a separate axis
             SpotIndex = spotIndex,
             Pos = _level.Spots[spotIndex],
             Invested = cost,
@@ -318,7 +318,8 @@ public partial class Game : Node2D
     {
         var t = _selectedTower;
         if (t == null) return;
-        _selectName.Text = $"{Balance.TowerName(t.Kind)}   TIER {t.Tier + 1}/{GameState.MaxTier + 1}";
+        int aLvl = _gs.ArmoryLevel[(int)t.Kind];
+        _selectName.Text = $"{Balance.TowerName(t.Kind)}   TIER {t.Tier + 1}/{GameState.MaxTier + 1}   ARMORY Lv {aLvl}/{Balance.MaxArmoryLevel}";
         string stats;
         switch (t.Kind)
         {
@@ -341,6 +342,7 @@ public partial class Game : Node2D
                 stats = $"RATE AURA +{Balance.SpireRateBuff[t.Tier] * 100:F0}%";
                 break;
         }
+        if (aLvl > 0) stats += $"   |  ARMORY +{aLvl * 20}%";
         if (t.RateBuff > 0f) stats += $"   |  RESONANCE +{t.RateBuff * 100:F0}%";
         _selectStats.Text = stats;
 

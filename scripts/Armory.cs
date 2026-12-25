@@ -7,11 +7,13 @@ namespace Xenocturne;
 public partial class IconControl : Control
 {
     private TowerKind _kind;
+    private int _level;
     private float _t;
 
-    public IconControl(TowerKind kind)
+    public IconControl(TowerKind kind, int level)
     {
         _kind = kind;
+        _level = level;
         CustomMinimumSize = new Vector2(110f, 100f);
         MouseFilter = MouseFilterEnum.Ignore;
     }
@@ -24,7 +26,7 @@ public partial class IconControl : Control
 
     public override void _Draw()
     {
-        TowerBar.DrawTowerIcon(this, new Vector2(55f, 50f), _kind, TowerBar.TowerAccent(_kind), 1f, _t);
+        TowerBar.DrawTowerIcon(this, new Vector2(55f, 50f), _kind, TowerBar.TowerAccent(_kind), 1f, _t, _level);
     }
 }
 
@@ -86,14 +88,15 @@ public partial class Armory : Control
         row.AddThemeConstantOverride("separation", 22);
         panel.AddChild(row);
 
-        row.AddChild(new IconControl(kind));
+        int aLvl = _gs.ArmoryLevel[(int)kind];
+        row.AddChild(new IconControl(kind, aLvl));
 
         var info = new VBoxContainer();
         info.SizeFlagsHorizontal = SizeFlags.ExpandFill;
         info.AddThemeConstantOverride("separation", 6);
         row.AddChild(info);
 
-        var name = Ui.MakeLabel($"{Balance.TowerName(kind)}   —   TIER {_gs.TowerTier[(int)kind] + 1}/{GameState.MaxTier + 1}", 30, TowerBar.TowerAccent(kind));
+        var name = Ui.MakeLabel($"{Balance.TowerName(kind)}   —   ARMORY Lv {aLvl}/{Balance.MaxArmoryLevel}   (+{aLvl * 20}% power)", 30, TowerBar.TowerAccent(kind));
         name.Name = "NameLabel";
         info.AddChild(name);
 
@@ -106,10 +109,9 @@ public partial class Armory : Control
         col.AddThemeConstantOverride("separation", 10);
         row.AddChild(col);
 
-        int tier = _gs.TowerTier[(int)kind];
-        string btnText = tier >= GameState.MaxTier ? "MAX TIER" : $"UPGRADE  ◆ {_gs.UpgradeCost(kind)}";
+        string btnText = aLvl >= Balance.MaxArmoryLevel ? "MAX LEVEL" : $"UPGRADE  ◆ {_gs.UpgradeCost(kind)}";
         var up = Ui.MakeButton(btnText, new Vector2(280f, 64f), 26, Ui.Amber);
-        up.Disabled = tier >= GameState.MaxTier;
+        up.Disabled = aLvl >= Balance.MaxArmoryLevel;
         up.Pressed += () =>
         {
             if (_gs.TryUpgrade(kind))

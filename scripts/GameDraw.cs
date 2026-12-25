@@ -165,7 +165,7 @@ public partial class Game : Node2D
             // range preview when hovering a free spot with a kind selected
             if (_selectedKind >= 0 && p.DistanceSquaredTo(_mouse) < 70f * 70f)
             {
-                float r = Balance.Range[_selectedKind] * Balance.RangeMul(_gs.TowerTier[_selectedKind]);
+                float r = Balance.Range[_selectedKind] * Balance.RangeMul(0);
                 DrawCircle(p, r, new Color(ColEdge.R, ColEdge.G, ColEdge.B, 0.04f));
                 DrawArc(p, r, 0, MathF.Tau, 64, new Color(ColEdge.R, ColEdge.G, ColEdge.B, 0.35f), 2f);
             }

@@ -30,7 +30,7 @@ public partial class Game : Node2D
                 if (t.Kind != TowerKind.StasisPod) continue;
                 float r = Balance.Range[3] * Balance.RangeMul(t.Tier);
                 if (e.Pos.DistanceSquaredTo(t.Pos) <= r * r)
-                    slow = Math.Min(slow, Balance.StasisSlow[t.Tier]);
+                    slow = Math.Min(slow, Balance.StasisSlow[t.Tier] * Balance.ArmoryStasisSlowMul(_gs.ArmoryLevel[(int)t.Kind]));
             }
 
             float spd = e.Speed * slow;
@@ -122,7 +122,7 @@ public partial class Game : Node2D
                 if (t.Kind is not (TowerKind.PulsePillar or TowerKind.BeamCrystal or TowerKind.PlasmaMortar))
                     continue;
                 if (t.Pos.DistanceSquaredTo(s.Pos) <= aura * aura)
-                    t.RateBuff = Math.Max(t.RateBuff, Balance.SpireRateBuff[s.Tier]);
+                    t.RateBuff = Math.Max(t.RateBuff, Balance.SpireRateBuff[s.Tier] * Balance.ArmorySpireBuffMul(_gs.ArmoryLevel[(int)s.Kind]));
             }
         }
     }
@@ -222,7 +222,7 @@ public partial class Game : Node2D
                         b.S = bs;
                         b.Pos = LevelGenerator.PointAt(_level, bs);
                         b.Dir = LevelGenerator.DirectionAt(_level, bs);
-                        b.MaxHp = b.Hp = Balance.BarrierHp[t.Tier];
+                        b.MaxHp = b.Hp = Balance.BarrierHp[t.Tier] * Balance.ArmoryPowerMul(_gs.ArmoryLevel[(int)t.Kind]);
                         b.Ttl = Balance.BarrierLife;
                         break;
                     }
@@ -249,7 +249,7 @@ public partial class Game : Node2D
                 s.A = t.Pos;
                 s.B = en.Pos;
                 s.Dur = Math.Max(0.05f, t.Pos.DistanceTo(en.Pos) / 950f);
-                s.Damage = Balance.Damage[0] * Balance.DamageMul(t.Tier);
+                s.Damage = Balance.Damage[0] * Balance.DamageMul(t.Tier) * Balance.ArmoryPowerMul(_gs.ArmoryLevel[(int)t.Kind]);
                 Sfx.Play("pulse", -10f, 1f + t.Tier * 0.03f);
             }
             else t.Cooldown = 0f;
@@ -274,7 +274,7 @@ public partial class Game : Node2D
             t.Aim = dir;
             float len = range * 1.35f;
             Vector2 a = t.Pos, b = a + dir * len;
-            float dmg = Balance.Damage[1] * Balance.DamageMul(t.Tier);
+            float dmg = Balance.Damage[1] * Balance.DamageMul(t.Tier) * Balance.ArmoryPowerMul(_gs.ArmoryLevel[(int)t.Kind]);
 
             for (int i = 0; i < _enemyHigh; i++)
             {
@@ -323,7 +323,7 @@ public partial class Game : Node2D
         t.LastFire = _time;
         ref Enemy en = ref _enemies[target];
         t.Aim = (en.Pos - t.Pos).Normalized();
-        DamageEnemy(target, Balance.Damage[2] * Balance.DamageMul(t.Tier));
+        DamageEnemy(target, Balance.Damage[2] * Balance.DamageMul(t.Tier) * Balance.ArmoryPowerMul(_gs.ArmoryLevel[(int)t.Kind]));
 
         for (int bi = 0; bi < _tracers.Length; bi++)
         {
@@ -364,7 +364,7 @@ public partial class Game : Node2D
         s.A = t.Pos;
         s.B = impact;
         s.Dur = flight;
-        s.Damage = Balance.Damage[4] * Balance.DamageMul(t.Tier);
+        s.Damage = Balance.Damage[4] * Balance.DamageMul(t.Tier) * Balance.ArmoryPowerMul(_gs.ArmoryLevel[(int)t.Kind]);
         s.Tier = t.Tier;
         Sfx.Play("lob", -10f, 1f + t.Tier * 0.03f);
     }
@@ -412,7 +412,7 @@ public partial class Game : Node2D
                     p.Active = true;
                     p.Pos = s.B;
                     p.Radius = Balance.PoolRadius * (1f + 0.06f * s.Tier);
-                    p.Dps = Balance.PoolDps[s.Tier];
+                    p.Dps = Balance.PoolDps[s.Tier] * Balance.ArmoryPowerMul(_gs.ArmoryLevel[(int)TowerKind.PlasmaMortar]);
                     p.MaxTtl = p.Ttl = Balance.PoolLife;
                     p.Seed = (float)_rand.NextDouble() * 10f;
                     break;

@@ -123,7 +123,7 @@ public partial class TowerBar : Control
     };
 
     /// <summary>Compact silhouette icon used by the bar and the armory.</summary>
-    public static void DrawTowerIcon(CanvasItem ci, Vector2 c, TowerKind kind, Color accent, float alpha, float anim)
+    public static void DrawTowerIcon(CanvasItem ci, Vector2 c, TowerKind kind, Color accent, float alpha, float anim, int level = 0)
     {
         Color sil = new(0.02f, 0.03f, 0.06f, alpha);
 
@@ -201,6 +201,28 @@ public partial class TowerBar : Control
                 ci.DrawCircle(c + new Vector2(0, -36), 4f, accent * alpha);
                 break;
             }
+        }
+
+        // Armory ornaments: slight silhouette variations per persistent level.
+        if (level >= 1)
+        {
+            ci.DrawLine(c + new Vector2(-13f, 26f), c + new Vector2(-20f, 18f), accent * (0.8f * alpha), 2f);
+            ci.DrawLine(c + new Vector2(13f, 26f), c + new Vector2(20f, 18f), accent * (0.8f * alpha), 2f);
+        }
+        if (level >= 2)
+            ci.DrawCircle(c + new Vector2(0f, -46f), 3f, accent * alpha);
+        if (level >= 3)
+            ci.DrawArc(c + new Vector2(0f, -30f), 24f, 0f, MathF.Tau, 32, new Color(accent.R, accent.G, accent.B, 0.45f * alpha), 1f);
+        if (level >= 4)
+        {
+            ci.DrawLine(c + new Vector2(-9f, -6f), c + new Vector2(-17f, -14f), accent * (0.7f * alpha), 1.5f);
+            ci.DrawLine(c + new Vector2(9f, -6f), c + new Vector2(17f, -14f), accent * (0.7f * alpha), 1.5f);
+        }
+        if (level >= 5)
+        {
+            ci.DrawCircle(c + new Vector2(-7f, -50f), 1.6f, accent * alpha);
+            ci.DrawCircle(c + new Vector2(0f, -54f), 1.6f, accent * alpha);
+            ci.DrawCircle(c + new Vector2(7f, -50f), 1.6f, accent * alpha);
         }
     }
 
