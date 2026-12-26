@@ -128,8 +128,8 @@ public static class Balance
     public static int WaveCount(int idx) =>
         6 + Math.Min(6, idx / 6);
 
-    // In-level opening fund: ~3 basic towers.
-    public static float StartCoins(int idx) => 300 + idx * 2;
+    // In-level opening fund: ~4 basic towers.
+    public static float StartCoins(int idx) => 400 + idx * 2;
     public const int Lives = 25;
     public static int ClearBonus(int idx) => 35 + idx * 2;
 
