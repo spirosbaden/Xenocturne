@@ -122,4 +122,5 @@ Everything lives in `scripts/TowerData.cs` (class `Balance`):
 
 - `HpScale`, `SpeedScale`, `WaveBudget`, `WaveCount` — difficulty curves.
 - `BuildCost` / `Range` / `Damage` / `Rate` per tower and per tier.
-- `EnemyHp` / `EnemySpeed` / `EnemyReward` / `EnemyLeak` per enemy type.
+- `EnemyHp` / `EnemySpeed` / `EnemyLeak` per enemy type; kill coins are computed
+  from threat via `Balance.RewardFor` (hp / armor / leak / speed + mechanic bonuses).

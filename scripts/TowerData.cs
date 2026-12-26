@@ -105,9 +105,26 @@ public static class Balance
     // ---- Enemies: hp, speed, reward, leak damage, radius, armor ----
     public static readonly float[] EnemyHp = { 26f, 84f, 54f, 380f, 2700f, 560f, 130f, 150f };
     public static readonly float[] EnemySpeed = { 95f, 128f, 108f, 44f, 30f, 36f, 132f, 104f };
-    // Rewards tuned mid: scarce enough that placement and upgrades are real
-    // decisions, but no longer a squeeze (old-lean pass over-corrected).
-    public static readonly float[] EnemyReward = { 4f, 8f, 7f, 20f, 150f, 24f, 11f, 10f };
+    // Kill reward is computed from the enemy's real threat (hp, armor, leak damage,
+    // speed) plus bonuses for special mechanics, so harder enemies pay more.
+    // Weights below are the tunables; the old flat EnemyReward table is gone.
+    private const float RewardHpW = 0.045f;
+    private const float RewardArmorW = 0.5f;
+    private const float RewardLeakW = 2.0f;
+    private const float RewardSpeedW = 0.02f;
+
+    public static float RewardFor(int kind)
+    {
+        float r = EnemyHp[kind] * RewardHpW
+                + EnemyArmor[kind] * RewardArmorW
+                + EnemyLeak[kind] * RewardLeakW
+                + EnemySpeed[kind] * RewardSpeedW;
+        if (kind == (int)EnemyKind.Flyer) r += 2f;      // ignores barriers
+        if (kind == (int)EnemyKind.Wraith) r += 4f;     // regen keeps it alive under fire
+        if (kind == (int)EnemyKind.Splitter) r += 3f;   // bursts into two shards
+        if (kind == (int)EnemyKind.Leviathan) r += 30f; // boss presence
+        return r;
+    }
     public static readonly int[] EnemyLeak = { 1, 2, 1, 4, 10, 4, 2, 2 };
     public static readonly float[] EnemyRadius = { 12f, 16f, 14f, 26f, 46f, 24f, 15f, 18f };
     // Flat damage soak per hit; at least 25% of every hit still lands, so

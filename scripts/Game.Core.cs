@@ -242,7 +242,7 @@ public partial class Game : Node2D
         float hpMul = Balance.HpScale(_level.Index) * (1f + Math.Max(0, _waveIndex) * 0.05f);
         e.MaxHp = e.Hp = Balance.EnemyHp[(int)kind] * hpMul;
         e.Speed = Balance.EnemySpeed[(int)kind] * Balance.SpeedScale(_level.Index);
-        e.Reward = Balance.EnemyReward[(int)kind] * (1f + _level.Index * 0.004f);
+        e.Reward = Balance.RewardFor((int)kind) * (1f + _level.Index * 0.004f);
         e.Phase = (float)_rand.NextDouble() * 10f;
         e.Lane = ((float)_rand.NextDouble() - 0.5f) * 18f;
         e.S = -_rand.NextSingle() * 30f;
