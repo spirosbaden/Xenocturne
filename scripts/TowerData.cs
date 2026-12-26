@@ -118,7 +118,7 @@ public static class Balance
 
     /// <summary>Enemy HP multiplier. Gentle early, steeper late.</summary>
     public static float HpScale(int idx) =>
-        1f + idx * 0.16f + (float)Math.Pow(Math.Max(0, idx - 40) / 55.0, 2.1) * 1.5f;
+        1f + idx * 0.13f + (float)Math.Pow(Math.Max(0, idx - 40) / 55.0, 2.1) * 1.5f;
 
     public static float SpeedScale(int idx) =>
         Math.Min(1.6f, 1f + idx * 0.004f);
@@ -128,9 +128,9 @@ public static class Balance
     public static int WaveCount(int idx) =>
         6 + Math.Min(6, idx / 6);
 
-    // In-level opening fund: ~2.5 basic towers.
-    public static float StartCoins(int idx) => 280 + idx * 2;
-    public const int Lives = 20;
+    // In-level opening fund: ~3 basic towers.
+    public static float StartCoins(int idx) => 300 + idx * 2;
+    public const int Lives = 25;
     public static int ClearBonus(int idx) => 35 + idx * 2;
 
     // Sector rating: stars earned on victory scale with the lives still standing.
@@ -146,7 +146,7 @@ public static class Balance
 
     // Wave "budget" of spawn points
     public static float WaveBudget(int idx, int wave) =>
-        (10f + wave * 4.8f) * (1f + idx * 0.08f);
+        (10f + wave * 4.4f) * (1f + idx * 0.06f);
 
     // Unit prices inside a wave budget
     public static readonly float[] WaveUnitCost = { 1f, 2.4f, 2.1f, 7.5f, 30f, 9f, 4.5f, 5f };
