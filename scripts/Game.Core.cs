@@ -42,6 +42,8 @@ public partial class Game : Node2D
         public float NoHitT;      // time since last damage (gates wraith regen)
         public float Scale;      // splitter shards render smaller (set on spawn)
         public bool Child;        // shards never split again
+        public float Tmr;         // generic mechanic timer (phasehound phase cycle)
+        public bool Special;      // generic mechanic state (phasehound phased)
         public Vector2 Pos;
     }
 
@@ -246,6 +248,7 @@ public partial class Game : Node2D
         e.Phase = (float)_rand.NextDouble() * 10f;
         e.Lane = ((float)_rand.NextDouble() - 0.5f) * 18f;
         e.S = -_rand.NextSingle() * 30f;
+        e.Tmr = Balance.PhasehoundRevealTime;
         e.Pos = LevelGenerator.PointAt(_level, Math.Max(0, e.S));
         _activeEnemies++;
     }
@@ -264,6 +267,7 @@ public partial class Game : Node2D
             EmitSparks(e.Pos, 6, e.Kind);
             Sfx.KillThrottled();
             if (!e.Child && e.Kind == (int)EnemyKind.Splitter) SplitShards(e);
+            if (!e.Child && e.Kind == (int)EnemyKind.Broodmother) SpawnBrood(e);
         }
     }
 
@@ -286,6 +290,31 @@ public partial class Game : Node2D
             c.Reward = parent.Reward * 0.5f;
             c.Phase = (float)_rand.NextDouble() * 10f;
             c.Lane = parent.Lane + (i == 0 ? -8f : 8f);
+            c.Pos = LevelGenerator.PointAt(_level, Math.Max(0, c.S));
+            _activeEnemies++;
+        }
+    }
+
+    /// <summary>Broodmother death burst: fast zephyr progeny inherit the lane.</summary>
+    private void SpawnBrood(Enemy parent)
+    {
+        float hpMul = Balance.HpScale(_level.Index) * (1f + Math.Max(0, _waveIndex) * 0.05f);
+        for (int i = 0; i < Balance.BroodCount; i++)
+        {
+            int slot = AllocEnemy();
+            ref Enemy c = ref _enemies[slot];
+            c = default;
+            c.Active = true;
+            c.Kind = (int)EnemyKind.Zephyr;
+            c.Child = true;
+            c.Scale = 0.6f;
+            c.S = parent.S + (i - 1) * 16f;
+            c.MaxHp = c.Hp = Balance.EnemyHp[(int)EnemyKind.Zephyr] * hpMul * 0.5f;
+            c.Speed = parent.Speed * 1.3f;
+            c.Reward = parent.Reward * 0.35f;
+            c.Tmr = Balance.PhasehoundRevealTime;
+            c.Phase = (float)_rand.NextDouble() * 10f;
+            c.Lane = parent.Lane + (i - 1) * 10f;
             c.Pos = LevelGenerator.PointAt(_level, Math.Max(0, c.S));
             _activeEnemies++;
         }

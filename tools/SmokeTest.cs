@@ -67,6 +67,20 @@ public partial class SmokeTest : SceneTree
             if (bw != (idx >= 12) || wr != (idx >= 24) || sp != (idx >= 36))
             { GD.PrintErr($"level {idx}: enemy roster gating wrong (bulwark={bw}, wraith={wr}, splitter={sp})"); failures++; }
 
+            // milestone species: one new kind every 10 sectors from sector 20
+            var milestones = new (EnemyKind Kind, int FirstSector)[]
+            {
+                (EnemyKind.Zephyr, 20), (EnemyKind.Mender, 30), (EnemyKind.Phasehound, 40),
+                (EnemyKind.Golem, 50), (EnemyKind.Broodmother, 60), (EnemyKind.Shade, 70),
+                (EnemyKind.Overlord, 80), (EnemyKind.Titan, 90),
+            };
+            foreach (var (kind, sector) in milestones)
+            {
+                bool avail = Balance.KindAvailable(kind, idx);
+                if (avail != (idx >= sector - 1))
+                { GD.PrintErr($"level {idx}: {kind} gating wrong (available={avail}, expected from sector {sector})"); failures++; }
+            }
+
             // boss levels every 10 must contain a leviathan
             if ((idx + 1) % 10 == 0)
             {

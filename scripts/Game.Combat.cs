@@ -23,6 +23,21 @@ public partial class Game : Node2D
             if (e.Kind == (int)EnemyKind.Wraith && e.NoHitT > 2.5f && e.Hp < e.MaxHp)
                 e.Hp = Math.Min(e.MaxHp, e.Hp + e.MaxHp * 0.07f * dt);
 
+            // Mender: pulse-mends wounded allies around it.
+            if (e.Kind == (int)EnemyKind.Mender)
+            {
+                float hr2 = Balance.MenderHealRadius * Balance.MenderHealRadius;
+                float heal = e.MaxHp * Balance.MenderHealPct * dt;
+                for (int j = 0; j < _enemyHigh; j++)
+                {
+                    if (j == i) continue;
+                    ref Enemy a = ref _enemies[j];
+                    if (!a.Active || a.Hp >= a.MaxHp) continue;
+                    if (a.Pos.DistanceSquaredTo(e.Pos) <= hr2)
+                        a.Hp = MathF.Min(a.MaxHp, a.Hp + heal);
+                }
+            }
+
             // stasis slow
             float slow = 1f;
             foreach (var t in _towers)
@@ -34,13 +49,39 @@ public partial class Game : Node2D
             }
 
             float spd = e.Speed * slow;
+
+            // Overlord aura: nearby allies surge forward and knit back together.
+            float ar2 = Balance.OverlordAuraRadius * Balance.OverlordAuraRadius;
+            for (int j = 0; j < _enemyHigh; j++)
+            {
+                if (j == i) continue;
+                ref Enemy o = ref _enemies[j];
+                if (!o.Active || o.Kind != (int)EnemyKind.Overlord) continue;
+                if (o.Pos.DistanceSquaredTo(e.Pos) > ar2) continue;
+                spd *= 1f + Balance.OverlordSpeedBuff;
+                if (e.Hp < e.MaxHp)
+                    e.Hp = MathF.Min(e.MaxHp, e.Hp + o.MaxHp * Balance.OverlordRegenPct * dt);
+            }
+
+            // Phasehound: phase windows — untargetable and much faster while phased.
+            if (e.Kind == (int)EnemyKind.Phasehound)
+            {
+                e.Tmr -= dt;
+                if (e.Tmr <= 0f)
+                {
+                    e.Special = !e.Special;
+                    e.Tmr = e.Special ? Balance.PhasehoundPhaseTime : Balance.PhasehoundRevealTime;
+                }
+                if (e.Special) spd *= Balance.PhasehoundPhaseSpeedMul;
+            }
+
             if (e.Kind == (int)EnemyKind.Stalker)
             {
                 float hop = MathF.Max(0f, MathF.Sin(e.Phase * 2.4f));
                 spd *= 0.35f + 1.5f * hop * hop;
             }
 
-            if (e.Kind == (int)EnemyKind.Flyer)
+            if (Balance.IsFlyer(e.Kind))
             {
                 e.S += spd * dt;
             }
@@ -133,6 +174,10 @@ public partial class Game : Node2D
     private float RangeOf(TowerKind kind, int tier) =>
         Balance.Range[(int)kind] * Balance.RangeMul(tier);
 
+    /// <summary>Phased phasehounds cannot be hit by anything.</summary>
+    private static bool Targetable(Enemy e) =>
+        !(e.Kind == (int)EnemyKind.Phasehound && e.Special);
+
     private int FindTarget(Vector2 pos, float range)
     {
         int best = -1;
@@ -142,6 +187,7 @@ public partial class Game : Node2D
         {
             ref Enemy e = ref _enemies[i];
             if (!e.Active || e.S < 0f) continue;
+            if (!Targetable(e)) continue;
             if (e.Pos.DistanceSquaredTo(pos) > r2) continue;
             if (e.S > bestS) { bestS = e.S; best = i; }
         }
@@ -152,6 +198,12 @@ public partial class Game : Node2D
     {
         ref Enemy e = ref _enemies[slot];
         if (!e.Active) return;
+        // Shade: some incoming fire slips right through the silhouette.
+        if (e.Kind == (int)EnemyKind.Shade && _rand.NextDouble() < Balance.ShadeEvadeChance)
+        {
+            EmitSparks(e.Pos, 2, 0);
+            return;
+        }
         e.NoHitT = 0f;
         // Armor soaks flat damage but never fully nullifies a hit (min 25%).
         e.Hp -= MathF.Max(dmg * 0.25f, dmg - Balance.EnemyArmor[e.Kind]);
@@ -166,7 +218,8 @@ public partial class Game : Node2D
         {
             ref Enemy e = ref _enemies[i];
             if (!e.Active) continue;
-            if (groundOnly && e.Kind == (int)EnemyKind.Flyer) continue;
+            if (!Targetable(e)) continue;
+            if (groundOnly && Balance.IsFlyer(e.Kind)) continue;
             if (e.Pos.DistanceSquaredTo(pos) <= r2) DamageEnemy(i, dmg);
         }
     }
@@ -279,7 +332,7 @@ public partial class Game : Node2D
             for (int i = 0; i < _enemyHigh; i++)
             {
                 ref Enemy e = ref _enemies[i];
-                if (!e.Active) continue;
+                if (!e.Active || !Targetable(e)) continue;
                 Vector2 toE = e.Pos - a;
                 float proj = toE.Dot(dir);
                 if (proj < 0f || proj > len) continue;
@@ -390,7 +443,7 @@ public partial class Game : Node2D
                 for (int j = 0; j < _enemyHigh; j++)
                 {
                     ref Enemy e = ref _enemies[j];
-                    if (!e.Active) continue;
+                    if (!e.Active || !Targetable(e)) continue;
                     float d = e.Pos.DistanceSquaredTo(s.B);
                     if (d < bestD) { bestD = d; best = j; }
                 }

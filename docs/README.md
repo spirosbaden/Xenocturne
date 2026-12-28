@@ -20,9 +20,14 @@ zero rights concerns.
   5. **Plasma Lobber** (Plasma Mortar) — lobs plasma spheres that leave burning light pools.
   6. **Resonance Spire** (Resonance Spire) — no attack; links nearby pillars with light
      lines and boosts their charge rate.
-- **5 enemy types**: Swarm (ground parasites), Stalkers (hopping quadrupeds with red
-  eyes), Flying Jellyfish (translucent, ignore barriers), Tanks, and the
-  Leviathan boss (every 10th track).
+- **Growing enemy roster — 16 species**: it opens with Swarm, Stalkers, Flyers, Tanks
+  and the Leviathan boss (every 10th track); Bulwark (armored), Wraith (regenerating)
+  and Splitter join at sectors 13/25/37. From sector 20 on, **a new species joins every
+  10 sectors**: Zephyr (20, fast flyer), Mender (30, heals allies), Phasehound (40,
+  phases out and dashes), Golem (50, colossus), Broodmother (60, bursts into progeny),
+  Shade (70, evasion), Overlord (80, speed/regen aura), Titan (90, apex walker).
+  Adding a species = extend the `EnemyKind` enum, the `Balance` tables and the
+  milestone rows in `KindAvailable`.
 - **Economy / Armory**: coins collected during battle convert to armory funds at the end.
   The Armory buys *permanent* power levels per weapon (up to 5, +20% each) that also
   slightly reshape its silhouette; in-run upgrades are coin-funded and a separate axis,
@@ -72,6 +77,9 @@ The Godot editor also builds automatically when the project is open.
 # validate all 160 generated tracks (paths, spots, waves, bosses, determinism)
 & "<godot console exe>" --headless --path . -s res://tools/SmokeTest.cs
 
+# scan path + scenery polygons for earcut-invalid geometry (NaN / bow-ties)
+& "<godot console exe>" --headless --path . -s res://tools/PathCheck.cs
+
 # autoplay: real gameplay with 9 debug towers (XENO_LEVEL is 1-based)
 $env:XENO_AUTOPLAY="1"; $env:XENO_LEVEL="25"
 & "<godot console exe>" --headless --path . res://scenes/Game.tscn --quit-after 20000
@@ -103,6 +111,7 @@ scripts/
   MainMenu.cs / LevelSelect.cs / Armory.cs
 tools/
   SmokeTest.cs       headless validation
+  PathCheck.cs       polygon sanity scan for path/scenery geometry
 scenes/              Main / LevelSelect / Armory / Game
 ```
 
@@ -122,5 +131,8 @@ Everything lives in `scripts/TowerData.cs` (class `Balance`):
 
 - `HpScale`, `SpeedScale`, `WaveBudget`, `WaveCount` — difficulty curves.
 - `BuildCost` / `Range` / `Damage` / `Rate` per tower and per tier.
-- `EnemyHp` / `EnemySpeed` / `EnemyLeak` per enemy type; kill coins are computed
-  from threat via `Balance.RewardFor` (hp / armor / leak / speed + mechanic bonuses).
+- `EnemyHp` / `EnemySpeed` / `EnemyLeak` / `EnemyArmor` / `EnemyRadius` / `WaveUnitCost`
+  per enemy type (column order = `EnemyKind`); kill coins are computed from threat via
+  `Balance.RewardFor` (hp / armor / leak / speed + mechanic bonuses, scaled by
+  `RewardScale`). New-species mechanics live in the `MenderHeal*`, `Phasehound*`,
+  `ShadeEvadeChance`, `Overlord*`, `BroodCount` constants.

@@ -89,6 +89,14 @@ public partial class Game : Node2D
                 case (int)EnemyKind.Bulwark: DrawBulwark(e, r); break;
                 case (int)EnemyKind.Wraith: DrawWraith(e, r); break;
                 case (int)EnemyKind.Splitter: DrawSplitter(e, r); break;
+                case (int)EnemyKind.Zephyr: DrawZephyr(e, r); break;
+                case (int)EnemyKind.Mender: DrawMender(e, r); break;
+                case (int)EnemyKind.Phasehound: DrawPhasehound(e, r); break;
+                case (int)EnemyKind.Golem: DrawGolem(e, r); break;
+                case (int)EnemyKind.Broodmother: DrawBroodmother(e, r); break;
+                case (int)EnemyKind.Shade: DrawShade(e, r); break;
+                case (int)EnemyKind.Overlord: DrawOverlord(e, r); break;
+                case (int)EnemyKind.Titan: DrawTitan(e, r); break;
             }
 
             // hit flash
@@ -294,6 +302,217 @@ public partial class Game : Node2D
                 new Color(ColRim.R, ColRim.G, ColRim.B, 0.30f), 1.5f);
         }
         DrawCircle(e.Pos, r * 0.28f, new Color(ColRim.R, ColRim.G, ColRim.B, 0.5f));
+    }
+
+    // ------------------------------------------------- new species (sector 20+)
+
+    /// <summary>Fast flyer dart with speed streaks (sector 20).</summary>
+    private void DrawZephyr(Enemy e, float r)
+    {
+        Vector2 dir = LevelGenerator.DirectionAt(_level, Math.Max(0f, e.S));
+        float angle = MathF.Atan2(dir.Y, dir.X);
+        float ca = MathF.Cos(angle), sa = MathF.Sin(angle);
+        Vector2 p = e.Pos + new Vector2(0, -18f + MathF.Sin(e.Phase * 4f) * 4f);
+
+        var body = new Vector2[] { new(r * 1.5f, 0), new(-r * 0.9f, -r * 0.55f), new(-r * 0.5f, 0), new(-r * 0.9f, r * 0.55f) };
+        for (int i = 0; i < body.Length; i++) body[i] = p + Rot(body[i], ca, sa);
+        DrawColoredPolygon(body, new Color(0.16f, 0.30f, 0.42f, 0.92f));
+        DrawPolyline(AppendClose(body), new Color(0.55f, 0.88f, 1f, 0.75f), 2f);
+
+        // speed streaks trailing behind
+        Vector2 perp = new(-dir.Y, dir.X);
+        for (int i = 0; i < 3; i++)
+        {
+            float off = (i - 1) * r * 0.5f;
+            float a = 0.25f + 0.22f * MathF.Sin(e.Phase * 6f + i * 1.7f);
+            Vector2 s0 = p - dir * (r * 1.8f) + perp * off;
+            Vector2 s1 = s0 - dir * (r * 1.6f + MathF.Sin(e.Phase * 5f + i) * 3f);
+            DrawLine(s0, s1, new Color(0.55f, 0.88f, 1f, a), 1.5f);
+        }
+        DrawCircle(new Vector2(e.Pos.X, e.Pos.Y + 6f), r * 0.55f, new Color(0f, 0f, 0f, 0.22f));
+    }
+
+    /// <summary>Healer orb: soft green glow with a pulsing mend ring (sector 30).</summary>
+    private void DrawMender(Enemy e, float r)
+    {
+        Vector2 p = e.Pos + new Vector2(0, -10f + MathF.Sin(e.Phase * 1.8f) * 3f);
+        float pulse = 0.5f + 0.5f * MathF.Sin(_time * 4f);
+
+        DrawCircle(p, r * 1.5f, new Color(0.42f, 0.95f, 0.55f, 0.05f + 0.05f * pulse));
+        var ring = new Vector2[21];
+        for (int i = 0; i <= 20; i++)
+        {
+            float a = MathF.Tau * i / 20f;
+            ring[i] = p + new Vector2(MathF.Cos(a), MathF.Sin(a)) * r * 1.5f;
+        }
+        DrawPolyline(ring, new Color(0.42f, 0.95f, 0.55f, 0.22f + 0.20f * pulse), 1.5f);
+
+        var pts = new Vector2[8];
+        for (int i = 0; i < 8; i++)
+        {
+            float a = MathF.Tau * i / 8f + e.Phase * 0.3f;
+            pts[i] = p + new Vector2(MathF.Cos(a), MathF.Sin(a)) * r * 0.95f;
+        }
+        DrawColoredPolygon(pts, ColSil);
+        DrawPolyline(AppendClose(pts), new Color(0.42f, 0.95f, 0.55f, 0.65f), 2f);
+        // cross seams
+        Color seam = new(0.42f, 0.95f, 0.55f, 0.45f + 0.35f * pulse);
+        DrawLine(p + new Vector2(-r * 0.45f, 0), p + new Vector2(r * 0.45f, 0), seam, 2f);
+        DrawLine(p + new Vector2(0, -r * 0.45f), p + new Vector2(0, r * 0.45f), seam, 2f);
+    }
+
+    /// <summary>Phase hound: flickers between solid and phased (sector 40).</summary>
+    private void DrawPhasehound(Enemy e, float r)
+    {
+        Vector2 dir = LevelGenerator.DirectionAt(_level, Math.Max(0f, e.S));
+        float angle = MathF.Atan2(dir.Y, dir.X);
+        float ca = MathF.Cos(angle), sa = MathF.Sin(angle);
+        Vector2 o = e.Pos;
+        float flick = e.Special ? 0.30f + 0.15f * MathF.Sin(_time * 20f) : 1f;
+
+        // phased echo trailing behind
+        if (e.Special)
+        {
+            var echo = new Vector2[] { new(-r * 1.2f, 0), new(-r * 0.3f, -r * 0.6f), new(r * 1.1f, -r * 0.2f), new(r * 0.9f, r * 0.4f), new(-r * 0.5f, r * 0.5f) };
+            for (int i = 0; i < echo.Length; i++) echo[i] = o + Rot(echo[i], ca, sa) + new Vector2(12f, 0);
+            DrawPolyline(AppendClose(echo), new Color(0.7f, 0.6f, 1f, 0.16f), 1.5f);
+        }
+
+        var body = new Vector2[] { new(-r * 1.2f, 0), new(-r * 0.3f, -r * 0.6f), new(r * 1.1f, -r * 0.2f), new(r * 0.9f, r * 0.4f), new(-r * 0.5f, r * 0.5f) };
+        for (int i = 0; i < body.Length; i++) body[i] = o + Rot(body[i], ca, sa);
+        DrawColoredPolygon(body, new Color(ColSil.R, ColSil.G, ColSil.B, 0.55f + 0.45f * flick));
+        DrawPolyline(AppendClose(body), new Color(0.7f, 0.6f, 1f, 0.35f + 0.45f * flick), 2f);
+
+        // eye
+        Vector2 eye = o + Rot(new Vector2(r * 0.85f, -r * 0.25f), ca, sa);
+        DrawCircle(eye, 2.4f, new Color(0.7f, 0.6f, 1f, 0.5f + 0.5f * flick));
+        // legs
+        for (int i = 0; i < 4; i++)
+        {
+            float side = i < 2 ? -1f : 1f;
+            Vector2 la = o + Rot(new Vector2(side * r * 0.55f, r * 0.3f), ca, sa);
+            Vector2 lb = o + Rot(new Vector2(side * r * 0.55f + MathF.Sin(e.Phase * 5f + i * 1.7f) * 5f, r * 0.95f), ca, sa);
+            DrawLine(la, lb, new Color(ColSil.R, ColSil.G, ColSil.B, 0.6f + 0.4f * flick), 2.5f);
+        }
+    }
+
+    /// <summary>Colossus: heavy slab torso with glowing core cracks (sector 50).</summary>
+    private void DrawGolem(Enemy e, float r)
+    {
+        for (int i = 0; i < 4; i++)
+        {
+            float side = i < 2 ? -1f : 1f;
+            float lx = e.Pos.X + side * r * (0.35f + (i % 2) * 0.35f);
+            float sway = MathF.Sin(e.Phase * 1.1f + i * 2.4f) * 2.5f;
+            DrawLine(new Vector2(lx, e.Pos.Y + r * 0.3f), new Vector2(lx + sway, e.Pos.Y + r * 0.95f),
+                new Color(ColSil.R, ColSil.G, ColSil.B, 0.95f), 7f);
+        }
+        var slab = new Vector2[]
+        {
+            new(-r * 0.95f, r * 0.45f), new(-r * 0.8f, -r * 0.75f), new(-r * 0.2f, -r * 0.95f),
+            new(r * 0.55f, -r * 0.8f), new(r * 0.95f, -r * 0.1f), new(r * 0.8f, r * 0.5f),
+        };
+        for (int i = 0; i < slab.Length; i++) slab[i] = e.Pos + slab[i];
+        DrawColoredPolygon(slab, ColSil);
+        DrawPolyline(AppendClose(slab), new Color(ColRim.R, ColRim.G, ColRim.B, 0.55f), 2.5f);
+
+        float pulse = 0.5f + 0.5f * MathF.Sin(e.Phase * 2.2f);
+        Color core = new(1f, 0.5f, 0.25f, 0.35f + 0.30f * pulse);
+        DrawLine(e.Pos + new Vector2(-r * 0.4f, -r * 0.3f), e.Pos, core, 2f);
+        DrawLine(e.Pos, e.Pos + new Vector2(r * 0.35f, -r * 0.45f), core, 2f);
+        DrawLine(e.Pos, e.Pos + new Vector2(r * 0.15f, r * 0.35f), core, 2f);
+        DrawCircle(e.Pos, r * 0.18f, core);
+    }
+
+    /// <summary>Broodmother: heavy blob carrying three pulsing eggs (sector 60).</summary>
+    private void DrawBroodmother(Enemy e, float r)
+    {
+        var pts = new Vector2[10];
+        for (int i = 0; i < 10; i++)
+        {
+            float a = MathF.Tau * i / 10f;
+            float rr = r * (1f + 0.18f * MathF.Sin(e.Phase * 2.6f + i * 2.2f));
+            pts[i] = e.Pos + new Vector2(MathF.Cos(a), MathF.Sin(a) * 0.85f) * rr;
+        }
+        DrawColoredPolygon(pts, ColSil);
+        DrawPolyline(AppendClose(pts), new Color(1f, 0.75f, 0.35f, 0.50f), 2f);
+
+        for (int i = 0; i < 3; i++)
+        {
+            float a = e.Phase * 0.5f + i * 2.1f;
+            Vector2 ep = e.Pos + new Vector2(MathF.Cos(a), MathF.Sin(a) * 0.6f) * r * 0.45f;
+            float pulse = 0.5f + 0.5f * MathF.Sin(_time * 3f + i * 1.3f);
+            DrawCircle(ep, r * 0.22f, new Color(1f, 0.75f, 0.35f, 0.30f + 0.35f * pulse));
+        }
+    }
+
+    /// <summary>Shade: a flickering, half-seen silhouette (sector 70).</summary>
+    private void DrawShade(Enemy e, float r)
+    {
+        float flick = 0.35f + 0.30f * MathF.Sin(e.Phase * 5f) + 0.15f * MathF.Sin(e.Phase * 11.3f);
+        Vector2 p = e.Pos + new Vector2(0, -14f + MathF.Sin(e.Phase * 2f) * 4f);
+
+        var body = new Vector2[]
+        {
+            new(0, -r * 1.1f), new(r * 0.75f, -r * 0.2f), new(r * 0.55f, r * 0.9f),
+            new(-r * 0.55f, r * 0.9f), new(-r * 0.75f, -r * 0.2f),
+        };
+        for (int i = 0; i < body.Length; i++) body[i] = p + body[i];
+        DrawColoredPolygon(body, new Color(0.35f, 0.38f, 0.48f, 0.22f + 0.25f * flick));
+        DrawPolyline(AppendClose(body), new Color(0.65f, 0.70f, 0.85f, 0.28f + 0.30f * flick), 1.5f);
+        DrawCircle(p + new Vector2(-r * 0.22f, -r * 0.35f), 1.8f, new Color(0.8f, 0.85f, 1f, 0.35f + 0.40f * flick));
+        DrawCircle(p + new Vector2(r * 0.22f, -r * 0.35f), 1.8f, new Color(0.8f, 0.85f, 1f, 0.35f + 0.40f * flick));
+    }
+
+    /// <summary>Overlord: crowned banner-carrier with a faint command aura (sector 80).</summary>
+    private void DrawOverlord(Enemy e, float r)
+    {
+        Vector2 p = e.Pos;
+        float pulse = 0.5f + 0.5f * MathF.Sin(_time * 2f);
+        // command aura (very faint — shows the buff radius)
+        DrawCircle(p, Balance.OverlordAuraRadius, new Color(1f, 0.84f, 0.42f, 0.018f + 0.012f * pulse));
+
+        var robe = new Vector2[]
+        {
+            new(-r * 0.85f, r * 0.9f), new(-r * 0.45f, -r * 0.55f), new(0, -r * 0.8f),
+            new(r * 0.45f, -r * 0.55f), new(r * 0.85f, r * 0.9f),
+        };
+        for (int i = 0; i < robe.Length; i++) robe[i] = p + robe[i];
+        DrawColoredPolygon(robe, ColSil);
+        DrawPolyline(AppendClose(robe), new Color(1f, 0.84f, 0.42f, 0.55f), 2f);
+
+        for (int i = -1; i <= 1; i++)
+            DrawLine(p + new Vector2(i * r * 0.28f, -r * 0.8f), p + new Vector2(i * r * 0.34f, -r * 1.25f),
+                new Color(1f, 0.84f, 0.42f, 0.7f), 2f);
+        DrawCircle(p + new Vector2(0, -r * 0.45f), 2.6f, new Color(1f, 0.84f, 0.42f, 0.55f + 0.35f * pulse));
+    }
+
+    /// <summary>Titan: apex walker — angular double-plated colossus (sector 90).</summary>
+    private void DrawTitan(Enemy e, float r)
+    {
+        for (int i = 0; i < 6; i++)
+        {
+            float side = i < 3 ? -1f : 1f;
+            float lx = e.Pos.X + (i % 3 - 1) * r * 0.62f;
+            float sway = MathF.Sin(e.Phase * 1.2f + i * 2.1f) * 3.5f;
+            DrawLine(new Vector2(lx, e.Pos.Y), new Vector2(lx + side * 7f + sway, e.Pos.Y + r * 0.8f),
+                new Color(ColSil.R, ColSil.G, ColSil.B, 0.95f), 6f);
+        }
+        var hull = new Vector2[]
+        {
+            new(-r * 1.05f, r * 0.35f), new(-r * 0.75f, -r * 0.6f), new(0, -r * 0.95f),
+            new(r * 0.75f, -r * 0.6f), new(r * 1.05f, r * 0.35f), new(r * 0.5f, r * 0.6f), new(-r * 0.5f, r * 0.6f),
+        };
+        for (int i = 0; i < hull.Length; i++) hull[i] = e.Pos + hull[i];
+        DrawColoredPolygon(hull, ColSil);
+        DrawPolyline(AppendClose(hull), new Color(ColRim.R, ColRim.G, ColRim.B, 0.60f), 2.5f);
+        DrawLine(e.Pos + new Vector2(-r * 0.6f, -r * 0.1f), e.Pos + new Vector2(r * 0.6f, -r * 0.1f),
+            new Color(ColRim.R, ColRim.G, ColRim.B, 0.30f), 1.5f);
+        DrawLine(e.Pos + new Vector2(-r * 0.45f, r * 0.25f), e.Pos + new Vector2(r * 0.45f, r * 0.25f),
+            new Color(ColRim.R, ColRim.G, ColRim.B, 0.30f), 1.5f);
+        DrawCircle(e.Pos + new Vector2(-r * 0.25f, -r * 0.45f), 3f, new Color(ColRed.R, ColRed.G, ColRed.B, 0.9f));
+        DrawCircle(e.Pos + new Vector2(r * 0.25f, -r * 0.45f), 3f, new Color(ColRed.R, ColRed.G, ColRed.B, 0.9f));
+        DrawCircle(e.Pos + new Vector2(0, -r * 0.45f), 10f, new Color(ColRed.R, ColRed.G, ColRed.B, 0.18f));
     }
 
     private void DrawTank(Enemy e, float r)

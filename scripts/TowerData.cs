@@ -39,9 +39,18 @@ public enum EnemyKind
     Flyer = 2,
     Tank = 3,
     Leviathan = 4,
-    Bulwark = 5,   // armored walker: shrugs off rapid weak hits
-    Wraith = 6,    // elite flyer: regenerates unless kept under fire
-    Splitter = 7,  // bursts into two shards when killed
+    Bulwark = 5,    // armored walker: shrugs off rapid weak hits
+    Wraith = 6,     // elite flyer: regenerates unless kept under fire
+    Splitter = 7,   // bursts into two shards when killed
+    // ---- New species join the roster every 10 sectors (see KindAvailable) ----
+    Zephyr = 8,     // sector 20: ultra-fast flyer skirmisher, ignores barriers
+    Mender = 9,     // sector 30: healer, pulse-mends wounded allies around it
+    Phasehound = 10,// sector 40: periodically phases out (untargetable) and dashes
+    Golem = 11,     // sector 50: slow colossus, huge hp and thick armor
+    Broodmother = 12, // sector 60: bursts into zephyr progeny when killed
+    Shade = 13,     // sector 70: slips out of incoming fire (evasion)
+    Overlord = 14,  // sector 80: aura speeds up and regenerates nearby allies
+    Titan = 15,     // sector 90: apex walker, massive hp and leak damage
     Count
 }
 
@@ -103,8 +112,11 @@ public static class Balance
         (int)(Math.Round(BuildCost[(int)kind] * (1.5 + 0.9 * level) / 10.0) * 10);
 
     // ---- Enemies: hp, speed, reward, leak damage, radius, armor ----
-    public static readonly float[] EnemyHp = { 26f, 84f, 54f, 380f, 2700f, 560f, 130f, 150f };
-    public static readonly float[] EnemySpeed = { 95f, 128f, 108f, 44f, 30f, 36f, 132f, 104f };
+    // Column order = EnemyKind: Swarm, Stalker, Flyer, Tank, Leviathan, Bulwark,
+    // Wraith, Splitter, Zephyr, Mender, Phasehound, Golem, Broodmother, Shade,
+    // Overlord, Titan.
+    public static readonly float[] EnemyHp = { 26f, 84f, 54f, 380f, 2700f, 560f, 130f, 150f, 70f, 230f, 170f, 950f, 430f, 200f, 680f, 1700f };
+    public static readonly float[] EnemySpeed = { 95f, 128f, 108f, 44f, 30f, 36f, 132f, 104f, 190f, 52f, 120f, 24f, 58f, 112f, 38f, 32f };
     // Kill reward is computed from the enemy's real threat (hp, armor, leak damage,
     // speed) plus bonuses for special mechanics, so harder enemies pay more.
     // Weights below are the tunables; the old flat EnemyReward table is gone.
@@ -122,17 +134,41 @@ public static class Balance
                 + EnemyArmor[kind] * RewardArmorW
                 + EnemyLeak[kind] * RewardLeakW
                 + EnemySpeed[kind] * RewardSpeedW;
-        if (kind == (int)EnemyKind.Flyer) r += 2f;      // ignores barriers
+        if (IsFlyer(kind)) r += 2f;                     // ignores barriers
         if (kind == (int)EnemyKind.Wraith) r += 4f;     // regen keeps it alive under fire
         if (kind == (int)EnemyKind.Splitter) r += 3f;   // bursts into two shards
         if (kind == (int)EnemyKind.Leviathan) r += 30f; // boss presence
+        if (kind == (int)EnemyKind.Mender) r += 5f;     // keeps the pack alive
+        if (kind == (int)EnemyKind.Phasehound) r += 4f; // untargetable windows
+        if (kind == (int)EnemyKind.Golem) r += 6f;      // walking fortress
+        if (kind == (int)EnemyKind.Broodmother) r += 5f; // bursts into progeny
+        if (kind == (int)EnemyKind.Shade) r += 4f;      // slips out of incoming fire
+        if (kind == (int)EnemyKind.Overlord) r += 8f;   // buffs the whole pack
+        if (kind == (int)EnemyKind.Titan) r += 14f;     // apex threat
         return r * RewardScale;
     }
-    public static readonly int[] EnemyLeak = { 1, 2, 1, 4, 10, 4, 2, 2 };
-    public static readonly float[] EnemyRadius = { 12f, 16f, 14f, 26f, 46f, 24f, 15f, 18f };
+
+    /// <summary>Flyers ignore ground barriers and ground-only splash.</summary>
+    public static bool IsFlyer(int kind) =>
+        kind == (int)EnemyKind.Flyer || kind == (int)EnemyKind.Zephyr;
+
+    public static readonly int[] EnemyLeak = { 1, 2, 1, 4, 10, 4, 2, 2, 1, 3, 2, 6, 3, 2, 5, 8 };
+    public static readonly float[] EnemyRadius = { 12f, 16f, 14f, 26f, 46f, 24f, 15f, 18f, 11f, 20f, 15f, 32f, 24f, 14f, 26f, 36f };
     // Flat damage soak per hit; at least 25% of every hit still lands, so
     // armor pressures tower choice (heavy single shots vs rapid weak ones).
-    public static readonly float[] EnemyArmor = { 0f, 0f, 0f, 0f, 0f, 8f, 0f, 0f };
+    public static readonly float[] EnemyArmor = { 0f, 0f, 0f, 0f, 0f, 8f, 0f, 0f, 0f, 2f, 0f, 10f, 3f, 0f, 4f, 6f };
+
+    // ---- New-species mechanics (the every-10-sectors roster additions) ----
+    public const float MenderHealRadius = 150f;
+    public const float MenderHealPct = 0.05f;        // of mender max hp per second, to allies
+    public const float PhasehoundPhaseTime = 1.1f;   // untargetable window
+    public const float PhasehoundRevealTime = 3.2f;  // visible window between phases
+    public const float PhasehoundPhaseSpeedMul = 2.1f;
+    public const float ShadeEvadeChance = 0.45f;     // chance a hit slips right through
+    public const float OverlordAuraRadius = 210f;
+    public const float OverlordSpeedBuff = 0.35f;    // +35% speed to allies in aura
+    public const float OverlordRegenPct = 0.04f;     // of overlord max hp per second
+    public const int BroodCount = 3;                 // zephyr progeny per broodmother death
 
     // ---- Level difficulty curves (index = 0-based level) ----
 
@@ -169,20 +205,35 @@ public static class Balance
         (10f + wave * 4.4f) * (1f + idx * 0.06f);
 
     // Unit prices inside a wave budget
-    public static readonly float[] WaveUnitCost = { 1f, 2.4f, 2.1f, 7.5f, 30f, 9f, 4.5f, 5f };
+    public static readonly float[] WaveUnitCost = { 1f, 2.4f, 2.1f, 7.5f, 30f, 9f, 4.5f, 5f, 2f, 8f, 5.5f, 15f, 11f, 6f, 16f, 22f };
 
-    // Enemy kinds unlocked by level index
+    // Sector at which each roster addition joins: a new species every 10 sectors
+    // from sector 20 onward (Zephyr 20, Mender 30, ... Titan 90). Add more by
+    // extending the enum + tables and appending a milestone here.
+    public const int NewSpeciesEverySectors = 10;
+    public const int FirstNewSpeciesSector = 20;
+
+    // Enemy kinds unlocked by level index (0-based)
     public static bool KindAvailable(EnemyKind kind, int idx) => kind switch
     {
         EnemyKind.Swarm => true,
         EnemyKind.Stalker => idx >= 2,
         EnemyKind.Flyer => idx >= 6,
         EnemyKind.Tank => idx >= 10,
-        // New species join the roster every few sectors so late tracks demand
+        // Mid-roster species join every few sectors so tracks demand
         // upgrades and deliberate tower choices (armor / regen / splitting).
         EnemyKind.Bulwark => idx >= 12,
         EnemyKind.Wraith => idx >= 24,
         EnemyKind.Splitter => idx >= 36,
+        // Every-10-sectors milestone species.
+        EnemyKind.Zephyr => idx >= 19,       // sector 20
+        EnemyKind.Mender => idx >= 29,       // sector 30
+        EnemyKind.Phasehound => idx >= 39,   // sector 40
+        EnemyKind.Golem => idx >= 49,        // sector 50
+        EnemyKind.Broodmother => idx >= 59,  // sector 60
+        EnemyKind.Shade => idx >= 69,        // sector 70
+        EnemyKind.Overlord => idx >= 79,     // sector 80
+        EnemyKind.Titan => idx >= 89,        // sector 90
         _ => false, // Leviathan only on boss waves (every 10th level)
     };
 

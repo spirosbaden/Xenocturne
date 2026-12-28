@@ -15,6 +15,7 @@ public partial class Game : Node2D
 
     // cached geometry
     private Vector2[] _pathLeft, _pathRight;
+    private readonly List<Vector2[]> _pathQuads = new();
     private bool _geoCached;
     private Vector2[] _stars;
     private float[] _starPhase;
@@ -28,17 +29,37 @@ public partial class Game : Node2D
         int n = _level.Path.Length;
         var left = new List<Vector2>(n);
         var right = new List<Vector2>(n);
+        var nor = new Vector2[n];
         for (int i = 0; i < n; i++)
         {
             Vector2 dir = i < n - 1
                 ? (_level.Path[i + 1] - _level.Path[i]).Normalized()
                 : (_level.Path[i] - _level.Path[i - 1]).Normalized();
-            Vector2 nor = new(-dir.Y, dir.X);
-            left.Add(_level.Path[i] + nor * LevelGenerator.PathWidth * 0.5f);
-            right.Add(_level.Path[i] - nor * LevelGenerator.PathWidth * 0.5f);
+            nor[i] = new(-dir.Y, dir.X);
+            left.Add(_level.Path[i] + nor[i] * LevelGenerator.PathWidth * 0.5f);
+            right.Add(_level.Path[i] - nor[i] * LevelGenerator.PathWidth * 0.5f);
         }
         _pathLeft = left.ToArray();
         _pathRight = right.ToArray();
+
+        // Canyon floor quads, pre-filtered once: at sharp corners a segment quad
+        // can twist into a bow-tie (or collapse on duplicate points) and earcut
+        // rejects it every frame. Neighbouring quads already cover those points,
+        // so simply skipping the bad ones is visually identical to today's
+        // (failed) draw — minus the error spam.
+        _pathQuads.Clear();
+        for (int i = 0; i < n - 1; i++)
+        {
+            if ((_level.Path[i + 1] - _level.Path[i]).LengthSquared() < 0.0001f) continue;
+            var quad = new Vector2[]
+            {
+                _level.Path[i] + nor[i] * LevelGenerator.PathWidth * 0.5f,
+                _level.Path[i + 1] + nor[i + 1] * LevelGenerator.PathWidth * 0.5f,
+                _level.Path[i + 1] - nor[i + 1] * LevelGenerator.PathWidth * 0.5f,
+                _level.Path[i] - nor[i] * LevelGenerator.PathWidth * 0.5f,
+            };
+            if (QuadIsSimple(quad)) _pathQuads.Add(quad);
+        }
 
         // stars (fixed seed, same starfield mood every level)
         var rng = new RandomNumberGenerator { Seed = 20261223 };
@@ -82,25 +103,9 @@ public partial class Game : Node2D
 
     private void DrawPath()
     {
-        // canyon floor: segment quads
-        int count = _level.Path.Length;
-        var nor = new Vector2[count];
-        for (int i = 0; i < count; i++)
-        {
-            Vector2 dir = i < count - 1
-                ? (_level.Path[i + 1] - _level.Path[i]).Normalized()
-                : (_level.Path[i] - _level.Path[i - 1]).Normalized();
-            nor[i] = new Vector2(-dir.Y, dir.X) * LevelGenerator.PathWidth * 0.5f;
-        }
-        for (int i = 0; i < count - 1; i++)
-        {
-            var quad = new Vector2[]
-            {
-                _level.Path[i] + nor[i], _level.Path[i + 1] + nor[i + 1],
-                _level.Path[i + 1] - nor[i + 1], _level.Path[i] - nor[i],
-            };
+        // canyon floor: pre-filtered segment quads (see EnsureGeometry)
+        foreach (var quad in _pathQuads)
             DrawColoredPolygon(quad, ColPath);
-        }
 
         // glowing edges (soft + core)
         DrawPolyline(_pathLeft, new Color(ColEdge.R, ColEdge.G, ColEdge.B, 0.10f), 8f);
@@ -191,6 +196,21 @@ public partial class Game : Node2D
         closed[^1] = pts[0];
         return closed;
     }
+
+    /// <summary>True when a quad's edges do not cross (earcut-safe).</summary>
+    private static bool QuadIsSimple(Vector2[] q) =>
+        !SegmentsCross(q[0], q[1], q[2], q[3]) && !SegmentsCross(q[1], q[2], q[3], q[0]);
+
+    private static bool SegmentsCross(Vector2 a, Vector2 b, Vector2 c, Vector2 d)
+    {
+        float o1 = Cross(a, b, c), o2 = Cross(a, b, d);
+        float o3 = Cross(c, d, a), o4 = Cross(c, d, b);
+        return ((o1 > 0 && o2 < 0) || (o1 < 0 && o2 > 0))
+            && ((o3 > 0 && o4 < 0) || (o3 < 0 && o4 > 0));
+    }
+
+    private static float Cross(Vector2 a, Vector2 b, Vector2 c) =>
+        (b.X - a.X) * (c.Y - a.Y) - (b.Y - a.Y) * (c.X - a.X);
 
     // ------------------------------------------------------------ effects
     private void DrawPools()

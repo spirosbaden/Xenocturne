@@ -367,11 +367,18 @@ public static class LevelGenerator
         EnemyKind.Swarm => 0,
         EnemyKind.Stalker => 1,
         EnemyKind.Flyer => 2,
-        EnemyKind.Bulwark => 3,
-        EnemyKind.Tank => 4,
-        EnemyKind.Splitter => 5,
-        EnemyKind.Wraith => 6,
-        _ => 7, // Leviathan (boss waves only)
+        EnemyKind.Zephyr => 3,
+        EnemyKind.Bulwark => 4,
+        EnemyKind.Tank => 5,
+        EnemyKind.Shade => 6,
+        EnemyKind.Phasehound => 7,
+        EnemyKind.Splitter => 8,
+        EnemyKind.Broodmother => 9,
+        EnemyKind.Mender => 10,
+        EnemyKind.Overlord => 11,
+        EnemyKind.Golem => 12,
+        EnemyKind.Titan => 13,
+        _ => 99, // Leviathan (boss waves only)
     };
 
     private static void BuildWaves(LevelData level, RandomNumberGenerator rng, int index)
@@ -438,7 +445,10 @@ public static class LevelGenerator
                 }
                 int count = Math.Max(1, (int)(remaining / unit));
                 count = Math.Min(count, 60);
-                float interval = Math.Max(0.28f, 0.62f - w * 0.015f) * (kind == EnemyKind.Tank ? 1.7f : 1f);
+                float pace = kind is EnemyKind.Tank or EnemyKind.Golem or EnemyKind.Titan ? 1.7f
+                    : kind is EnemyKind.Bulwark or EnemyKind.Mender or EnemyKind.Overlord ? 1.4f
+                    : 1f;
+                float interval = Math.Max(0.28f, 0.62f - w * 0.015f) * pace;
                 wave.Groups.Add(new SpawnGroup { Kind = kind, Count = count, Interval = interval });
                 remaining -= count * unit;
             }
