@@ -360,6 +360,20 @@ public static class LevelGenerator
         return bestS;
     }
 
+    /// <summary>Intra-kind difficulty order: easy kinds open a sector, the
+    /// nasty ones (armored, regenerating, splitting) ramp in later waves.</summary>
+    private static int DifficultyRank(EnemyKind kind) => kind switch
+    {
+        EnemyKind.Swarm => 0,
+        EnemyKind.Stalker => 1,
+        EnemyKind.Flyer => 2,
+        EnemyKind.Bulwark => 3,
+        EnemyKind.Tank => 4,
+        EnemyKind.Splitter => 5,
+        EnemyKind.Wraith => 6,
+        _ => 7, // Leviathan (boss waves only)
+    };
+
     private static void BuildWaves(LevelData level, RandomNumberGenerator rng, int index)
     {
         int waveCount = Balance.WaveCount(index);
@@ -372,6 +386,8 @@ public static class LevelGenerator
             if (kind == EnemyKind.Leviathan) continue;
             if (Balance.KindAvailable(kind, index)) available.Add(kind);
         }
+        // Order by difficulty so easy kinds open the sector and hard ones ramp in.
+        available.Sort((a, b) => DifficultyRank(a).CompareTo(DifficultyRank(b)));
 
         for (int w = 0; w < waveCount; w++)
         {
@@ -397,21 +413,28 @@ public static class LevelGenerator
                 continue;
             }
 
-            // Prefer newer/unlocked kinds as the level progresses.
+            // Easiest available kinds first; harder kinds ramp in with wave
+            // progress inside the sector. The freshest unlock keeps a minority
+            // share so introductions read gradual instead of spiking.
+            float progress = waveCount > 1 ? (float)w / (waveCount - 1) : 1f;
+            int poolSize = Math.Max(1, (int)Math.Round(progress * (available.Count - 1)) + 1);
+            var pool = available.GetRange(0, poolSize);
+
             int guard = 0;
             while (remaining > 0.5f && guard < 60)
             {
                 guard++;
-                // Weight toward the last unlocked kind sometimes.
-                EnemyKind kind = available[(int)rng.RandiRange(0, available.Count - 1)];
-                if (rng.Randf() < 0.45f && available.Count > 1)
-                    kind = available[^1];
+                float freshW = pool.Count > 1 ? 0.5f : 1f;
+                float roll = rng.Randf() * (pool.Count - 1 + freshW);
+                EnemyKind kind = pool.Count > 1 && roll >= freshW
+                    ? pool[(int)(roll - freshW)]
+                    : pool[^1];
 
                 float unit = Balance.WaveUnitCost[(int)kind];
-                if (unit > remaining * 1.6f && available.Count > 0)
+                if (unit > remaining * 1.6f)
                 {
-                    kind = EnemyKind.Swarm;
-                    unit = Balance.WaveUnitCost[0];
+                    kind = pool[0];
+                    unit = Balance.WaveUnitCost[(int)kind];
                 }
                 int count = Math.Max(1, (int)(remaining / unit));
                 count = Math.Min(count, 60);

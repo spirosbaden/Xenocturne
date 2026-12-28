@@ -112,6 +112,9 @@ public static class Balance
     private const float RewardArmorW = 0.5f;
     private const float RewardLeakW = 2.0f;
     private const float RewardSpeedW = 0.02f;
+    // Global income trim: scales every kill reward (weights + bonuses together),
+    // so harder enemies still pay proportionally more but the whole economy runs leaner.
+    public const float RewardScale = 0.85f;
 
     public static float RewardFor(int kind)
     {
@@ -123,7 +126,7 @@ public static class Balance
         if (kind == (int)EnemyKind.Wraith) r += 4f;     // regen keeps it alive under fire
         if (kind == (int)EnemyKind.Splitter) r += 3f;   // bursts into two shards
         if (kind == (int)EnemyKind.Leviathan) r += 30f; // boss presence
-        return r;
+        return r * RewardScale;
     }
     public static readonly int[] EnemyLeak = { 1, 2, 1, 4, 10, 4, 2, 2 };
     public static readonly float[] EnemyRadius = { 12f, 16f, 14f, 26f, 46f, 24f, 15f, 18f };
