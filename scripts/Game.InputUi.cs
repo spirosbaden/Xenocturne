@@ -186,6 +186,13 @@ public partial class Game : Node2D
         _summonBtn.Disabled = _waveActive || _finished;
         _summonBtn.Modulate = _waveActive ? new Color(1, 1, 1, 0.35f) : new Color(1f, 1f, 1f);
 
+        // Keep the selected tower's panel live: upgrade affordability changes
+        // as kill coins arrive mid-wave, and the resonance suffix shifts when
+        // spires are built or sold — the player never has to re-select the
+        // tower just to see the UPGRADE button light up.
+        if (_selectedTower != null && _selectPanel != null && _selectPanel.Visible)
+            RefreshSelectPanel();
+
         // re-arm the select-panel buttons once the grace period elapsed
         if (_selectGraceUntil > 0f && _time >= _selectGraceUntil)
         {
