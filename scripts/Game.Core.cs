@@ -120,7 +120,8 @@ public partial class Game : Node2D
     private TowerBar _towerBar;
     private Panel _selectPanel;
     private Label _selectName, _selectStats;
-    private Button _upgradeBtn, _sellBtn;
+    private Button _upgradeBtn, _sellBtn, _closeBtn;
+    private float _selectGraceUntil; // select-panel buttons ignore input briefly after opening
     private ColorRect _overlayDim;
     private VBoxContainer _overlayBox;
     private VBoxContainer _overlayInner;

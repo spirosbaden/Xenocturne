@@ -86,13 +86,24 @@ public partial class Game : Node2D
         _upgradeBtn.Pressed += TryUpgradeSelected;
         row.AddChild(_upgradeBtn);
 
-        var sellBtn = Ui.MakeButton("SELL", new Vector2(120f, 54f), 24, new Color(0.9f, 0.4f, 0.4f));
-        sellBtn.Pressed += TrySellSelected;
-        row.AddChild(sellBtn);
+        _sellBtn = Ui.MakeButton("SELL", new Vector2(120f, 54f), 24, new Color(0.9f, 0.4f, 0.4f));
+        _sellBtn.Pressed += TrySellSelected;
+        row.AddChild(_sellBtn);
 
-        var closeBtn = Ui.MakeButton("X", new Vector2(60f, 54f), 24);
-        closeBtn.Pressed += Deselect;
-        row.AddChild(closeBtn);
+        _closeBtn = Ui.MakeButton("X", new Vector2(60f, 54f), 24);
+        _closeBtn.Pressed += Deselect;
+        row.AddChild(_closeBtn);
+    }
+
+    /// <summary>Buttons swallow (or pass through) mouse input — used for the
+    /// post-open grace period so the tap that selected the tower can never
+    /// fire SELL by accident.</summary>
+    private void SetSelectButtonsMouseOff(bool off)
+    {
+        var f = off ? Control.MouseFilterEnum.Ignore : Control.MouseFilterEnum.Stop;
+        _upgradeBtn.MouseFilter = f;
+        _sellBtn.MouseFilter = f;
+        _closeBtn.MouseFilter = f;
     }
 
     private void BuildOverlay()
@@ -174,6 +185,13 @@ public partial class Game : Node2D
             : (_waveIndex >= _level.Waves.Count - 1 ? "FINAL WAVE INCOMING" : $"NEXT WAVE IN {Math.Ceiling(Math.Max(0f, _waveTimer))}s");
         _summonBtn.Disabled = _waveActive || _finished;
         _summonBtn.Modulate = _waveActive ? new Color(1, 1, 1, 0.35f) : new Color(1f, 1f, 1f);
+
+        // re-arm the select-panel buttons once the grace period elapsed
+        if (_selectGraceUntil > 0f && _time >= _selectGraceUntil)
+        {
+            _selectGraceUntil = 0f;
+            if (_sellBtn != null) SetSelectButtonsMouseOff(false);
+        }
     }
 
     // ------------------------------------------------------------- input
@@ -312,6 +330,20 @@ public partial class Game : Node2D
     {
         _selectedTower = t;
         _selectedKind = -1;
+
+        // Keep the panel clear of the selected tower: when the tower sits low,
+        // float the panel above it so UPGRADE/SELL never land under the cursor
+        // (a follow-up tap there used to fire SELL and destroy the tower).
+        float panelH = _selectPanel.Size.Y;
+        float panelY = 906f - panelH;
+        if (t.Pos.Y > panelY - 40f)
+            panelY = Math.Clamp(t.Pos.Y - 40f - panelH, 110f, panelY);
+        _selectPanel.Position = new Vector2(_selectPanel.Position.X, panelY);
+
+        // Grace period: the buttons ignore input briefly after the panel opens.
+        _selectGraceUntil = _time + 0.35f;
+        SetSelectButtonsMouseOff(true);
+
         _selectPanel.Visible = true;
         RefreshSelectPanel();
         Sfx.Play("tap", -8f);
