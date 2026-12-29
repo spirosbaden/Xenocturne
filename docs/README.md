@@ -45,6 +45,9 @@ zero rights concerns.
   0-100% sliders in the main-menu SETTINGS; both volumes persist in the save.
   UI taps/coins and win/lose stingers stay on Master.
 - **No UI on towers**: charge/upgrade level is shown via glow color/size only.
+- **Startup**: engine-level boot splash (`splash.png`, shown while the engine
+  initializes) plus a one-time cinematic menu fade-in (black → stars → title →
+  subtitle → buttons). Re-entering the menu (armory / level select) skips it.
 
 ## Requirements
 

@@ -11,6 +11,8 @@ config/description="A vector-silhouette tower defense inspired by classic cinema
 run/main_scene="res://scenes/Main.tscn"
 config/features=PackedStringArray("4.7")
 config/icon="res://icon.svg"
+boot_splash/image="res://splash.png"
+boot_splash/bg_color=Color(0.012, 0.016, 0.035, 1)
 
 [autoload]
 

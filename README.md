@@ -16,6 +16,7 @@ Xenocturne is a mobile-first tower defense game (Godot 4.7.2, C# / .NET 9) where
 - **Armory = permanent power** — wallet upgrades between runs stack up to 5 levels per weapon (+20% power each) and slightly reshape its silhouette; in-run upgrades stay coin-funded and separate, always pricing from the base tier (first upgrade = 80 for the basic tower). Enemy scaling grows so armory investment becomes mandatory deeper into the game.
 - **Built for phones** — object pooling, batched primitive drawing, `gl_compatibility` renderer, 1920×1080 landscape, touch-first input with debounce.
 - **Adjustable mix** — main-menu SETTINGS has independent volume sliders for **alien voices** (calls, ambience) and **weapon fire** (shots, impacts); both persist in the save.
+- **Cinematic start** — engine-level boot splash plus a one-time menu fade-in (black → stars → title → buttons); no default engine screen at launch.
 
 ## Tech
 

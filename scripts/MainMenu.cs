@@ -9,6 +9,12 @@ public partial class MainMenu : Node2D
     private Vector2[] _stars;
     private ColorRect _settings;
 
+    // One-time startup intro: fade from black, then title / subtitle / buttons
+    // shimmer into view. Skipped when re-entering the menu (armory, level select).
+    private static bool _introPlayed;
+    private float _introT;
+    private Control _introTitle, _introSub, _introPlay, _introArmory, _introFoot, _introGear;
+
     public override void _Ready()
     {
         var rng = new RandomNumberGenerator { Seed = 777 };
@@ -24,9 +30,11 @@ public partial class MainMenu : Node2D
         AddChild(box);
 
         var title = Ui.MakeLabel("X E N O C T U R N E", 110, Ui.Cyan, HorizontalAlignment.Center);
+        _introTitle = title;
         box.AddChild(title);
 
         var sub = Ui.MakeLabel("a vector-silhouette tower defense", 30, Ui.Dim, HorizontalAlignment.Center);
+        _introSub = sub;
         box.AddChild(sub);
 
         var spacer = new Control { CustomMinimumSize = new Vector2(0, 40) };
@@ -37,16 +45,19 @@ public partial class MainMenu : Node2D
         var playHolder = new CenterContainer();
         playHolder.AddChild(play);
         box.AddChild(playHolder);
+        _introPlay = playHolder;
 
         var armory = Ui.MakeButton("ARMORY", new Vector2(360f, 86f), 40, Ui.Amber);
         armory.Pressed += () => { Sfx.Play("tap"); GetTree().ChangeSceneToFile("res://scenes/Armory.tscn"); };
         var armoryHolder = new CenterContainer();
         armoryHolder.AddChild(armory);
         box.AddChild(armoryHolder);
+        _introArmory = armoryHolder;
 
         var foot = Ui.MakeLabel("first 50 sectors are free — unlock more from the store", 22,
             new Color(Ui.Dim.R, Ui.Dim.G, Ui.Dim.B, 0.6f), HorizontalAlignment.Center);
         box.AddChild(foot);
+        _introFoot = foot;
 
         BuildSettingsSubmenu();
     }
@@ -59,6 +70,7 @@ public partial class MainMenu : Node2D
         gear.Position = new Vector2(1920f - 234f, 22f);
         gear.Pressed += () => { Sfx.Play("tap"); _settings.Visible = !_settings.Visible; };
         AddChild(gear);
+        _introGear = gear;
 
         _settings = new ColorRect
         {
@@ -175,7 +187,24 @@ public partial class MainMenu : Node2D
     {
         ShotUtil.Tick(this, "menu");
         _time += (float)delta;
+        if (!_introPlayed && _introT < 3f)
+        {
+            _introT += (float)delta;
+            IntroAlpha(_introTitle, 0.35f, 1.25f);
+            IntroAlpha(_introSub, 0.95f, 1.75f);
+            IntroAlpha(_introPlay, 1.35f, 2.05f);
+            IntroAlpha(_introArmory, 1.55f, 2.25f);
+            IntroAlpha(_introFoot, 1.85f, 2.55f);
+            IntroAlpha(_introGear, 2.05f, 2.75f);
+            if (_introT >= 3f) _introPlayed = true;
+        }
         QueueRedraw();
+    }
+
+    private void IntroAlpha(Control c, float t0, float t1)
+    {
+        if (c == null) return;
+        c.Modulate = new Color(1f, 1f, 1f, Math.Clamp((_introT - t0) / (t1 - t0), 0f, 1f));
     }
 
     public override void _Draw()
@@ -219,5 +248,13 @@ public partial class MainMenu : Node2D
         float glow = 0.6f + 0.4f * MathF.Sin(_time * 2.2f);
         DrawCircle(fig + new Vector2(8, -128), 3f, new Color(1f, 0.6f, 0.25f, glow));
         DrawCircle(fig + new Vector2(8, -128), 9f, new Color(1f, 0.6f, 0.25f, glow * 0.25f));
+
+        // startup fade from black (first visit only)
+        if (!_introPlayed)
+        {
+            float fade = 1f - _introT / 0.9f;
+            if (fade > 0f)
+                DrawRect(new Rect2(0, 0, 1920f, 1080f), new Color(0f, 0f, 0f, Math.Clamp(fade, 0f, 1f)));
+        }
     }
 }
