@@ -58,8 +58,11 @@ public partial class Game : Node2D
     private void BuildSelectPanel()
     {
         _selectPanel = new Panel();
-        _selectPanel.Size = new Vector2(760f, 170f);
-        _selectPanel.Position = new Vector2((1920f - 760f) * 0.5f, 926f - 190f);
+        // Tall enough for: name (14..50) + stats up to two wrapped lines (58..124)
+        // + button row (132..186). The stats line grows with armory/resonance
+        // suffixes, so it gets the full panel width and room to wrap safely.
+        _selectPanel.Size = new Vector2(760f, 214f);
+        _selectPanel.Position = new Vector2((1920f - 760f) * 0.5f, 906f - 214f);
         _selectPanel.AddThemeStyleboxOverride("panel", Ui.Box(Ui.Cyan, 8, 2));
         _selectPanel.Visible = false;
         AddChild(_selectPanel);
@@ -69,13 +72,13 @@ public partial class Game : Node2D
         _selectPanel.AddChild(_selectName);
 
         _selectStats = Ui.MakeLabel("", 24, Ui.Dim);
-        _selectStats.Position = new Vector2(24f, 62f);
-        _selectStats.Size = new Vector2(500f, 90f);
+        _selectStats.Position = new Vector2(24f, 58f);
+        _selectStats.Size = new Vector2(712f, 66f);
         _selectStats.AutowrapMode = TextServer.AutowrapMode.Word;
         _selectPanel.AddChild(_selectStats);
 
         var row = new HBoxContainer();
-        row.Position = new Vector2(24f, 104f);
+        row.Position = new Vector2(24f, 132f);
         row.AddThemeConstantOverride("separation", 12);
         _selectPanel.AddChild(row);
 
