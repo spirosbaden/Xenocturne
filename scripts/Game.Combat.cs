@@ -126,6 +126,7 @@ public partial class Game : Node2D
                 _lives -= Balance.EnemyLeak[e.Kind];
                 _leakFlash = 1f;
                 Sfx.Play("shatter", -8f, 0.6f);
+                Sfx.Play("shriek", -12f, 1f); // alien screech as it gets through
                 KillEnemy(i, rewarded: false);
                 if (_lives <= 0) { _lives = 0; Defeat(); return; }
                 continue;

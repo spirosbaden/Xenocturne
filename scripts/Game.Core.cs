@@ -251,6 +251,7 @@ public partial class Game : Node2D
         e.S = -_rand.NextSingle() * 30f;
         e.Tmr = Balance.PhasehoundRevealTime;
         e.Pos = LevelGenerator.PointAt(_level, Math.Max(0, e.S));
+        if (kind == EnemyKind.Leviathan) Sfx.Play("moan", -7f, 0.9f); // the boss arrives
         _activeEnemies++;
     }
 
@@ -423,6 +424,7 @@ public partial class Game : Node2D
         _spawnCursor = 0;
         _waveActive = true;
         _waveTime = 0f;
+        Sfx.Play("echo", -9f, 0.8f); // the swarm answers from afar
         float t = 0f;
         foreach (var g in _level.Waves[_waveIndex].Groups)
         {

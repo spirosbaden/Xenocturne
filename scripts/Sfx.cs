@@ -81,6 +81,23 @@ public partial class Sfx : Node
     private static float SweepPhase(float t, float f0, float f1) =>
         2f * (float)Math.PI * (f0 * t + (f1 - f0) * t * t * 0.5f);
 
+    /// <summary>Mixes decaying delayed copies of the buffer into itself —
+    /// a cheap canyon/alien echo tail.</summary>
+    private static float[] AddEchoes(float[] buf, float delaySec, float decay, int repeats)
+    {
+        int d = (int)(delaySec * Rate);
+        var outBuf = new float[buf.Length + d * repeats];
+        Array.Copy(buf, outBuf, buf.Length);
+        float gain = 1f;
+        for (int r = 1; r <= repeats; r++)
+        {
+            gain *= decay;
+            for (int i = 0; i < buf.Length; i++)
+                outBuf[r * d + i] += buf[i] * gain;
+        }
+        return outBuf;
+    }
+
     private void BuildAll()
     {
         // Pulse shot: short electric snap, fast downward chirp.
@@ -162,6 +179,61 @@ public partial class Sfx : Node
             ((float)Math.Sin(SweepPhase(t, 180f, 60f)) * 0.4f
             + (float)Math.Sin(SweepPhase(t, 90.7f, 30.5f)) * 0.3f)
             * Math.Min(1f, u * 4f) * (1f - u)));
+
+        // ---- Alien echoes: distant otherworldly calls ----
+
+        // Echo call: warbling descent with decaying repetitions.
+        _cache["echo"] = ToWav(AddEchoes(Render(0.55f, (t, u) =>
+        {
+            float ph = 2f * (float)Math.PI * (540f * t - 240f * t * t)
+                     + (float)Math.Sin(2f * (float)Math.PI * 8.5f * t) * 1.3f;
+            return (float)Math.Sin(ph) * Math.Min(1f, u * 10f) * (1f - u) * 0.4f;
+        }), 0.17f, 0.42f, 3));
+
+        // Deep moan: detuned low wail with vibrato and a long tail.
+        _cache["moan"] = ToWav(AddEchoes(Render(1.5f, (t, u) =>
+        {
+            float vib = (float)Math.Sin(2f * (float)Math.PI * 5f * t) * 3f;
+            return ((float)Math.Sin(2f * (float)Math.PI * (66f + vib) * t) * 0.5f
+                  + (float)Math.Sin(2f * (float)Math.PI * (66.8f - vib) * t) * 0.4f
+                  + (float)Math.Sin(2f * (float)Math.PI * 132.5f * t) * 0.12f)
+                  * Math.Min(1f, u * 3f) * (1f - u) * 0.34f;
+        }), 0.24f, 0.5f, 2));
+
+        // Chirp: pair of quick upward blips.
+        _cache["chirp"] = ToWav(Render(0.2f, (t, u) =>
+        {
+            float env1 = t < 0.07f ? MathF.Sin(MathF.PI * t / 0.07f) : 0f;
+            float env2 = t >= 0.09f && t < 0.17f ? MathF.Sin(MathF.PI * (t - 0.09f) / 0.08f) : 0f;
+            float f1 = 900f + 900f * Math.Min(1f, t / 0.07f);
+            float f2 = 1250f + 1100f * Math.Min(1f, (t - 0.09f) / 0.08f);
+            return ((float)Math.Sin(2f * (float)Math.PI * f1 * t) * env1
+                  + (float)Math.Sin(2f * (float)Math.PI * f2 * t) * env2) * 0.22f;
+        }));
+
+        // Shriek: sudden high screech with an echoing tail (enemy leak).
+        _cache["shriek"] = ToWav(AddEchoes(Render(0.3f, (t, u) =>
+        {
+            float f = t < 0.12f ? 1300f + 9000f * t : 2380f - 9000f * (t - 0.12f);
+            return ((float)Math.Sin(2f * (float)Math.PI * f * t) * 0.4f
+                  + HashNoise((int)(t * Rate), 23) * 0.15f)
+                  * Math.Min(1f, u * 14f) * (1f - u);
+        }), 0.11f, 0.38f, 2));
+    }
+
+    // ------------------------------------------------------- ambient echoes
+
+    private double _ambientIn = 5; // first distant call arrives soon after load
+
+    public override void _Process(double delta)
+    {
+        _ambientIn -= delta;
+        if (_ambientIn > 0) return;
+        _ambientIn = 7 + _rand.NextDouble() * 9; // every 7-16 seconds
+        string[] pool = { "echo", "chirp", "echo", "moan" };
+        PlayInternal(pool[_rand.Next(pool.Length)],
+            -15f - (float)_rand.NextDouble() * 5f,
+            0.85f + (float)_rand.NextDouble() * 0.3f);
     }
 
     private void StartDrone()

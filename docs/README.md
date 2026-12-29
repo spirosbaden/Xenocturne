@@ -37,7 +37,10 @@ zero rights concerns.
   completed sector cell.
 - **Difficulty**: gentle curve, rising gradually track by track; boss tracks every 10.
 - **Audio**: fully synthesized at runtime (`scripts/Sfx.cs`) — bass hums, laser snaps,
-  ambient drone. No explosion noises.
+  ambient drone plus **alien echoes**: distant warbling calls with decaying tails,
+  deep moans, chirps and leak shrieks. Random ambient calls fire every 7-16s;
+  wave starts answer with an echo, leaks shriek, and the Leviathan arrives to a moan.
+  No explosion noises.
 - **No UI on towers**: charge/upgrade level is shown via glow color/size only.
 
 ## Requirements
