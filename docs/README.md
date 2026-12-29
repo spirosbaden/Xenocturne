@@ -40,7 +40,10 @@ zero rights concerns.
   ambient drone plus **alien echoes**: distant warbling calls with decaying tails,
   deep moans, chirps and leak shrieks. Random ambient calls fire every 7-16s;
   wave starts answer with an echo, leaks shriek, and the Leviathan arrives to a moan.
-  No explosion noises.
+  No explosion noises. Sounds are routed to two audio buses — **Voices** (alien calls,
+  ambient drone) and **Weapons** (tower shots, impacts, kill ticks) — with independent
+  0-100% sliders in the main-menu SETTINGS; both volumes persist in the save.
+  UI taps/coins and win/lose stingers stay on Master.
 - **No UI on towers**: charge/upgrade level is shown via glow color/size only.
 
 ## Requirements
@@ -100,11 +103,11 @@ Remove-Item Env:\XENO_AUTOPLAY; Remove-Item Env:\XENO_LEVEL
 
 ```
 scripts/
-  GameState.cs       autoload: coins, tiers, progress, IAP packs, save (user://)
+  GameState.cs       autoload: coins, armory, progress, IAP packs, volume mix, save (user://)
   TowerData.cs       BALANCE TABLES — every tunable number lives here
   LevelGenerator.cs  seeded procedural paths / build spots / waves
   Monetization.cs    IAP stub (DebugBypass=true during development)
-  Sfx.cs             procedural audio synth
+  Sfx.cs             procedural audio synth + Voices/Weapons bus routing
   Game.Core.cs       state, pools, wave flow (partial Game)
   Game.Combat.cs     enemies / towers / shots / damage (partial Game)
   Game.InputUi.cs    input, HUD, overlays (partial Game)

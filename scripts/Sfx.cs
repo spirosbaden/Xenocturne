@@ -21,6 +21,19 @@ public partial class Sfx : Node
     private int _next;
     private float _lastKill;
 
+    // Sound categories routed to their own audio bus so the settings screen can
+    // mix them independently: alien voices vs tower weapons. Everything else
+    // (UI taps, coins, victory/defeat stingers) stays on Master.
+    private static readonly HashSet<string> VoiceSounds = new()
+    {
+        "echo", "moan", "chirp", "shriek",
+    };
+    private static readonly HashSet<string> WeaponSounds = new()
+    {
+        "pulse", "charge", "beam", "snipe", "barrier", "shatter",
+        "lob", "pool", "stasis", "kill", "place",
+    };
+
     public override void _Ready()
     {
         Instance = this;
@@ -31,8 +44,44 @@ public partial class Sfx : Node
             AddChild(_players[i]);
         }
 
+        EnsureBus("Voices");
+        EnsureBus("Weapons");
+
         BuildAll();
         StartDrone();
+
+        // Restore the saved mix (GameState is an earlier autoload, already ready).
+        var gs = GetNodeOrNull<GameState>("/root/GameState");
+        if (gs != null) ApplyVolumes(gs.VolumeVoices, gs.VolumeWeapons);
+    }
+
+    // ---------------------------------------------------------- volume mix
+
+    /// <summary>Creates an audio bus if missing (new buses automatically feed Master).</summary>
+    private static int EnsureBus(string name)
+    {
+        int i = AudioServer.GetBusIndex(name);
+        if (i < 0)
+        {
+            AudioServer.AddBus();
+            i = AudioServer.BusCount - 1;
+            AudioServer.SetBusName(i, name);
+        }
+        return i;
+    }
+
+    /// <summary>Sets the two mix channels from linear 0..1 volumes.</summary>
+    public static void ApplyVolumes(float voices, float weapons)
+    {
+        SetBusLinear("Voices", voices);
+        SetBusLinear("Weapons", weapons);
+    }
+
+    private static void SetBusLinear(string busName, float linear)
+    {
+        int i = AudioServer.GetBusIndex(busName);
+        if (i < 0) return;
+        AudioServer.SetBusVolumeDb(i, linear > 0.001f ? Mathf.LinearToDb(linear) : -80f);
     }
 
     // ---------------------------------------------------------------- synth
@@ -246,7 +295,7 @@ public partial class Sfx : Node
                   + (float)Math.Sin(2f * (float)Math.PI * 110f * t) * 0.22f * (0.6f + 0.4f * lfo)
                   + (float)Math.Sin(2f * (float)Math.PI * 165f * t) * 0.08f * (0.6f - 0.4f * lfo)) * 0.16f;
         });
-        _drone = new AudioStreamPlayer { VolumeDb = -14f };
+        _drone = new AudioStreamPlayer { VolumeDb = -14f, Bus = "Voices" }; // ambient hum belongs to the alien-voices channel
         _drone.Stream = ToWav(buf, loop: true);
         AddChild(_drone);
         _drone.Play();
@@ -276,6 +325,9 @@ public partial class Sfx : Node
         _next = (_next + 1) % _players.Length;
         p.Stream = wav;
         p.VolumeDb = volumeDb;
+        p.Bus = VoiceSounds.Contains(name) ? "Voices"
+              : WeaponSounds.Contains(name) ? "Weapons"
+              : "Master";
         p.PitchScale = pitch * (1f + (float)(_rand.NextDouble() - 0.5) * 0.08f);
         p.Play();
     }

@@ -15,6 +15,7 @@ Xenocturne is a mobile-first tower defense game (Godot 4.7.2, C# / .NET 9) where
 - **Economy with teeth** — lean coin income in-level (scarce enough that placement and upgrades are decisions), sequential sector unlock plus free/paid zone beyond sector 50.
 - **Armory = permanent power** — wallet upgrades between runs stack up to 5 levels per weapon (+20% power each) and slightly reshape its silhouette; in-run upgrades stay coin-funded and separate, always pricing from the base tier (first upgrade = 80 for the basic tower). Enemy scaling grows so armory investment becomes mandatory deeper into the game.
 - **Built for phones** — object pooling, batched primitive drawing, `gl_compatibility` renderer, 1920×1080 landscape, touch-first input with debounce.
+- **Adjustable mix** — main-menu SETTINGS has independent volume sliders for **alien voices** (calls, ambience) and **weapon fire** (shots, impacts); both persist in the save.
 
 ## Tech
 
@@ -24,7 +25,7 @@ Xenocturne is a mobile-first tower defense game (Godot 4.7.2, C# / .NET 9) where
 | Language | C# targeting net9.0 |
 | Renderer | `gl_compatibility`, 1920×1080 landscape |
 | Assets | **zero** — procedural geometry + synthesized audio only |
-| Save | `user://xenocturne_save.json` (coins, tiers, progress, packs) |
+| Save | `user://xenocturne_save.json` (coins, armory, progress, packs, volume mix) |
 
 ## Run it
 
@@ -37,6 +38,7 @@ Xenocturne is a mobile-first tower defense game (Godot 4.7.2, C# / .NET 9) where
 ## Dev tools
 
 - `tools/SmokeTest.cs` — headless validation of 160 levels: path/spot/wave/boss sanity, determinism, route variety, roster gating, spot-vs-path clearance (`godot --headless -s res://tools/SmokeTest.cs`).
+- `tools/PathCheck.cs` — scans path/scenery polygons for earcut-invalid geometry (NaN / bow-ties).
 - Headless hooks: `XENO_AUTOPLAY=1`, `XENO_LEVEL=<n>`, `XENO_SHOT=1`, `XENO_SHOTFRAME=<n>`, `XENO_INPUTTEST=1`.
 
 ## Layout
@@ -44,7 +46,7 @@ Xenocturne is a mobile-first tower defense game (Godot 4.7.2, C# / .NET 9) where
 ```
 scripts/     gameplay + procedural rendering (Game.*.cs partials, LevelGenerator, Balance tables)
 scenes/      Main, LevelSelect, Armory, Game
-tools/       SmokeTest, ShotUtil (dev-only headless helpers)
+tools/       SmokeTest, PathCheck, ShotUtil (dev-only headless helpers)
 docs/        export notes
 ```
 

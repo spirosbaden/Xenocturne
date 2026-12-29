@@ -24,6 +24,11 @@ public partial class GameState : Node
     public int PacksOwned { get; private set; } = 0;
     /// <summary>Best star rating (0..3) per sector, earned by clearing with lives left.</summary>
     public int[] Stars { get; } = new int[TotalLevels];
+    /// <summary>Alien-voices channel volume (0..1): echoes, moans, chirps, shrieks
+    /// and the ambient drone. Adjusted from the main-menu settings.</summary>
+    public float VolumeVoices { get; set; } = 1f;
+    /// <summary>Weapons channel volume (0..1): tower shots, impacts and kill ticks.</summary>
+    public float VolumeWeapons { get; set; } = 1f;
 
     private const string SavePath = "user://xenocturne_save.json";
 
@@ -36,6 +41,9 @@ public partial class GameState : Node
         public int HighestCompleted = -1;
         public int PacksOwned = 0;
         public int[] Stars = new int[TotalLevels];
+        // Old saves without these fields deserialize with the 1f initializers.
+        public float VolumeVoices = 1f;
+        public float VolumeWeapons = 1f;
     }
 
     public override void _Ready()
@@ -65,6 +73,8 @@ public partial class GameState : Node
             if (data.Stars != null)
                 for (int i = 0; i < Math.Min(Stars.Length, data.Stars.Length); i++)
                     Stars[i] = Clamp(data.Stars[i], 0, Balance.MaxStars);
+            VolumeVoices = Clamp(data.VolumeVoices, 0f, 1f);
+            VolumeWeapons = Clamp(data.VolumeWeapons, 0f, 1f);
         }
         catch (Exception e)
         {
@@ -87,6 +97,8 @@ public partial class GameState : Node
                 HighestCompleted = HighestCompleted,
                 PacksOwned = PacksOwned,
                 Stars = (int[])Stars.Clone(),
+                VolumeVoices = VolumeVoices,
+                VolumeWeapons = VolumeWeapons,
             };
             using var f = FileAccess.Open(SavePath, FileAccess.ModeFlags.Write);
             if (f == null)

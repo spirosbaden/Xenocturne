@@ -75,7 +75,7 @@ public partial class MainMenu : Node2D
 
         var card = new PanelContainer();
         card.AddThemeStyleboxOverride("panel", Ui.Box(Ui.Dim));
-        card.CustomMinimumSize = new Vector2(640f, 340f);
+        card.CustomMinimumSize = new Vector2(700f, 560f);
         center.AddChild(card);
 
         var cv = new VBoxContainer();
@@ -85,6 +85,18 @@ public partial class MainMenu : Node2D
         cv.AddChild(Ui.MakeLabel("SETTINGS", 44, Ui.Cyan, HorizontalAlignment.Center));
         cv.AddChild(Ui.MakeLabel("reset progress erases sectors, coins and weapon upgrades", 22,
             Ui.Dim, HorizontalAlignment.Center));
+
+        // ---- volume mix: alien voices vs weapon fire, persisted in the save ----
+        var gs = GetNode<GameState>("/root/GameState");
+        void ApplyMix()
+        {
+            Sfx.ApplyVolumes(gs.VolumeVoices, gs.VolumeWeapons);
+            gs.Save();
+        }
+        cv.AddChild(MakeVolumeRow("VOICES", "alien calls & ambience", gs.VolumeVoices,
+            v => { gs.VolumeVoices = v; ApplyMix(); }));
+        cv.AddChild(MakeVolumeRow("WEAPONS", "tower shots & impacts", gs.VolumeWeapons,
+            v => { gs.VolumeWeapons = v; ApplyMix(); }));
 
         var reset = Ui.MakeButton("RESET PROGRESS", new Vector2(380f, 72f), 30, new Color(0.95f, 0.30f, 0.25f));
         var resetHolder = new CenterContainer();
@@ -111,6 +123,52 @@ public partial class MainMenu : Node2D
             _settings.Visible = false;
             Sfx.Play("shatter", -6f);
         };
+    }
+
+    /// <summary>One settings row: category label + slider + live percent readout.
+    /// Dragging previews the category once with a representative sound, so the
+    /// player hears exactly what the slider mutes/boosts.</summary>
+    private Control MakeVolumeRow(string title, string hint, float value, Action<float> apply)
+    {
+        var row = new HBoxContainer();
+        row.AddThemeConstantOverride("separation", 16);
+
+        var names = new VBoxContainer();
+        names.CustomMinimumSize = new Vector2(250f, 0);
+        names.AddChild(Ui.MakeLabel(title, 26, Ui.Cyan));
+        names.AddChild(Ui.MakeLabel(hint, 18, Ui.Dim));
+        row.AddChild(names);
+
+        var slider = new HSlider
+        {
+            MinValue = 0f,
+            MaxValue = 1f,
+            Step = 0.05f,
+            Value = value,
+            CustomMinimumSize = new Vector2(310f, 30f),
+            SizeFlagsVertical = Control.SizeFlags.ShrinkCenter,
+        };
+        slider.SizeFlagsHorizontal = Control.SizeFlags.ExpandFill;
+        var grabber = new StyleBoxFlat { BgColor = Ui.Cyan };
+        grabber.SetCornerRadiusAll(4);
+        slider.AddThemeStyleboxOverride("grabber", grabber);
+        var grabberHot = new StyleBoxFlat { BgColor = new Color(1f, 1f, 1f) };
+        grabberHot.SetCornerRadiusAll(4);
+        slider.AddThemeStyleboxOverride("grabber_highlight", grabberHot);
+        row.AddChild(slider);
+
+        var pct = Ui.MakeLabel($"{(int)Math.Round(value * 100f)}%", 24, Ui.Dim);
+        pct.CustomMinimumSize = new Vector2(74f, 0);
+        row.AddChild(pct);
+
+        string preview = title == "VOICES" ? "chirp" : "pulse";
+        slider.DragStarted += () => Sfx.Play(preview, -6f);
+        slider.ValueChanged += v =>
+        {
+            pct.Text = $"{(int)Math.Round(v * 100.0)}%";
+            apply((float)v);
+        };
+        return row;
     }
 
     public override void _Process(double delta)
