@@ -36,6 +36,15 @@ zero rights concerns.
   any survival = 1; the best rating is stored in the save and drawn under each
   completed sector cell.
 - **Difficulty**: gentle curve, rising gradually track by track; boss tracks every 10.
+- **Twin-rift sectors**: every 5th sector from sector 8 on (8, 13, 18, …) opens a
+  **second enemy source** that weaves across the field and merges into the main
+  trunk — two portals, one guardian. Towers covering a single lane get flanked,
+  so placement has to think in two directions; wave budgets get a small nudge up.
+- **Combo & perfect-wave purse**: consecutive kills inside a 3.2s window stack a
+  coin multiplier (up to +100% at ×40, banner at each milestone); a leak breaks
+  the chain. Clearing a wave with zero leaks pays a perfect-wave bonus.
+- **Champions**: from sector 15 one spawn per wave can roll elite — swift /
+  juggernaut / hoarder affix with a pulsing ring and a 2.2-4x purse.
 - **Audio**: fully synthesized at runtime (`scripts/Sfx.cs`) — bass hums, laser snaps,
   ambient drone plus **alien echoes**: distant warbling calls with decaying tails,
   deep moans, chirps and leak shrieks. Random ambient calls fire every 7-16s;

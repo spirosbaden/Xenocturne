@@ -17,7 +17,7 @@ public partial class Game : Node2D
             e.Flash = Math.Max(0f, e.Flash - dt);
             e.NoHitT += dt;
             e.Phase += dt * (1.5f + e.Speed * 0.02f);
-            e.Pos = LevelGenerator.PointAt(_level, Math.Max(0f, e.S));
+            e.Pos = LevelGenerator.PointAt(_level, e.PathIdx, Math.Max(0f, e.S));
 
             // Wraith: regenerates unless kept under fire — burst windows matter.
             if (e.Kind == (int)EnemyKind.Wraith && e.NoHitT > 2.5f && e.Hp < e.MaxHp)
@@ -121,9 +121,12 @@ public partial class Game : Node2D
                 }
             }
 
-            if (e.S >= _level.Length)
+            if (e.S >= _level.LengthAt(e.PathIdx))
             {
                 _lives -= Balance.EnemyLeak[e.Kind];
+                _waveLeaks++;
+                _combo = 0; // a leak breaks the chain — risk stays real
+                _comboT = 0f;
                 _leakFlash = 1f;
                 Sfx.Play("shatter", -8f, 0.6f);
                 Sfx.Play("shriek", -12f, 1f); // alien screech as it gets through
@@ -260,7 +263,7 @@ public partial class Game : Node2D
         {
             t.BarrierTimer = Balance.BarrierPeriod;
             float bs = t.PathS + 120f;
-            if (bs < _level.Length - 80f)
+            if (bs < _level.LengthAt(t.Path) - 80f)
             {
                 bool blocked = false;
                 foreach (var b in _barriers)
@@ -274,8 +277,8 @@ public partial class Game : Node2D
                         b = default;
                         b.Active = true;
                         b.S = bs;
-                        b.Pos = LevelGenerator.PointAt(_level, bs);
-                        b.Dir = LevelGenerator.DirectionAt(_level, bs);
+                        b.Pos = LevelGenerator.PointAt(_level, t.Path, bs);
+                        b.Dir = LevelGenerator.DirectionAt(_level, t.Path, bs);
                         b.MaxHp = b.Hp = Balance.BarrierHp[t.Tier] * Balance.ArmoryPowerMul(_gs.ArmoryLevel[(int)t.Kind]);
                         b.Ttl = Balance.BarrierLife;
                         break;
@@ -407,8 +410,8 @@ public partial class Game : Node2D
         t.Aim = (en.Pos - t.Pos).Normalized();
 
         float flight = 1.05f;
-        float impactS = Math.Min(_level.Length - 10f, en.S + en.Speed * flight * 0.9f);
-        Vector2 impact = LevelGenerator.PointAt(_level, Math.Max(0f, impactS));
+        float impactS = Math.Min(_level.LengthAt(en.PathIdx) - 10f, en.S + en.Speed * flight * 0.9f);
+        Vector2 impact = LevelGenerator.PointAt(_level, en.PathIdx, Math.Max(0f, impactS));
 
         int slot = AllocShot();
         ref Shot s = ref _shots[slot];

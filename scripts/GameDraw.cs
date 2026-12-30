@@ -14,7 +14,7 @@ public partial class Game : Node2D
     private static readonly Color ColRed = new(1.00f, 0.18f, 0.12f);
 
     // cached geometry
-    private Vector2[] _pathLeft, _pathRight;
+    private Vector2[][] _pathEdgesL, _pathEdgesR;
     private readonly List<Vector2[]> _pathQuads = new();
     private bool _geoCached;
     private Vector2[] _stars;
@@ -25,40 +25,44 @@ public partial class Game : Node2D
         if (_geoCached) return;
         _geoCached = true;
 
-        // path edges
-        int n = _level.Path.Length;
-        var left = new List<Vector2>(n);
-        var right = new List<Vector2>(n);
-        var nor = new Vector2[n];
-        for (int i = 0; i < n; i++)
-        {
-            Vector2 dir = i < n - 1
-                ? (_level.Path[i + 1] - _level.Path[i]).Normalized()
-                : (_level.Path[i] - _level.Path[i - 1]).Normalized();
-            nor[i] = new(-dir.Y, dir.X);
-            left.Add(_level.Path[i] + nor[i] * LevelGenerator.PathWidth * 0.5f);
-            right.Add(_level.Path[i] - nor[i] * LevelGenerator.PathWidth * 0.5f);
-        }
-        _pathLeft = left.ToArray();
-        _pathRight = right.ToArray();
-
-        // Canyon floor quads, pre-filtered once: at sharp corners a segment quad
-        // can twist into a bow-tie (or collapse on duplicate points) and earcut
-        // rejects it every frame. Neighbouring quads already cover those points,
-        // so simply skipping the bad ones is visually identical to today's
-        // (failed) draw — minus the error spam.
+        // path edges + canyon-floor quads for EVERY route (twin rifts included)
+        _pathEdgesL = new Vector2[_level.PathCount][];
+        _pathEdgesR = new Vector2[_level.PathCount][];
         _pathQuads.Clear();
-        for (int i = 0; i < n - 1; i++)
+        for (int path = 0; path < _level.PathCount; path++)
         {
-            if ((_level.Path[i + 1] - _level.Path[i]).LengthSquared() < 0.0001f) continue;
-            var quad = new Vector2[]
+            var pts = _level.PointsAt(path);
+            int n = pts.Length;
+            var left = new List<Vector2>(n);
+            var right = new List<Vector2>(n);
+            var nor = new Vector2[n];
+            for (int i = 0; i < n; i++)
             {
-                _level.Path[i] + nor[i] * LevelGenerator.PathWidth * 0.5f,
-                _level.Path[i + 1] + nor[i + 1] * LevelGenerator.PathWidth * 0.5f,
-                _level.Path[i + 1] - nor[i + 1] * LevelGenerator.PathWidth * 0.5f,
-                _level.Path[i] - nor[i] * LevelGenerator.PathWidth * 0.5f,
-            };
-            if (QuadIsSimple(quad)) _pathQuads.Add(quad);
+                Vector2 dir = i < n - 1
+                    ? (pts[i + 1] - pts[i]).Normalized()
+                    : (pts[i] - pts[i - 1]).Normalized();
+                nor[i] = new(-dir.Y, dir.X);
+                left.Add(pts[i] + nor[i] * LevelGenerator.PathWidth * 0.5f);
+                right.Add(pts[i] - nor[i] * LevelGenerator.PathWidth * 0.5f);
+            }
+            _pathEdgesL[path] = left.ToArray();
+            _pathEdgesR[path] = right.ToArray();
+
+            // quads pre-filtered once: at sharp corners a segment quad can twist
+            // into a bow-tie (or collapse on duplicate points) and earcut rejects
+            // it every frame. Neighbours already cover those points.
+            for (int i = 0; i < n - 1; i++)
+            {
+                if ((pts[i + 1] - pts[i]).LengthSquared() < 0.0001f) continue;
+                var quad = new Vector2[]
+                {
+                    pts[i] + nor[i] * LevelGenerator.PathWidth * 0.5f,
+                    pts[i + 1] + nor[i + 1] * LevelGenerator.PathWidth * 0.5f,
+                    pts[i + 1] - nor[i + 1] * LevelGenerator.PathWidth * 0.5f,
+                    pts[i] - nor[i] * LevelGenerator.PathWidth * 0.5f,
+                };
+                if (QuadIsSimple(quad)) _pathQuads.Add(quad);
+            }
         }
 
         // stars (fixed seed, same starfield mood every level)
@@ -90,6 +94,7 @@ public partial class Game : Node2D
         DrawShots();
         DrawBeams();
         DrawSparks();
+        DrawComboAndBanner();
 
         if (_leakFlash > 0f)
             DrawRect(new Rect2(0, 0, 1920f, 1080f), new Color(0.9f, 0.1f, 0.05f, _leakFlash * 0.16f));
@@ -107,47 +112,79 @@ public partial class Game : Node2D
         foreach (var quad in _pathQuads)
             DrawColoredPolygon(quad, ColPath);
 
-        // glowing edges (soft + core)
-        DrawPolyline(_pathLeft, new Color(ColEdge.R, ColEdge.G, ColEdge.B, 0.10f), 8f);
-        DrawPolyline(_pathRight, new Color(ColEdge.R, ColEdge.G, ColEdge.B, 0.10f), 8f);
-        DrawPolyline(_pathLeft, new Color(ColEdge.R, ColEdge.G, ColEdge.B, 0.55f), 2f);
-        DrawPolyline(_pathRight, new Color(ColEdge.R, ColEdge.G, ColEdge.B, 0.55f), 2f);
+        // glowing edges (soft + core) per route
+        for (int path = 0; path < _level.PathCount; path++)
+        {
+            DrawPolyline(_pathEdgesL[path], new Color(ColEdge.R, ColEdge.G, ColEdge.B, 0.10f), 8f);
+            DrawPolyline(_pathEdgesR[path], new Color(ColEdge.R, ColEdge.G, ColEdge.B, 0.10f), 8f);
+            DrawPolyline(_pathEdgesL[path], new Color(ColEdge.R, ColEdge.G, ColEdge.B, 0.55f), 2f);
+            DrawPolyline(_pathEdgesR[path], new Color(ColEdge.R, ColEdge.G, ColEdge.B, 0.55f), 2f);
+        }
 
-        // spawn portal
-        Vector2 start = LevelGenerator.PointAt(_level, 24f);
-        DrawCircle(start, 16f, new Color(ColEdge.R, ColEdge.G, ColEdge.B, 0.5f));
-        DrawCircle(start, 24f, new Color(ColEdge.R, ColEdge.G, ColEdge.B, 0.12f));
+        // spawn portals: one per source (twin rifts show both rifts opening)
+        for (int path = 0; path < _level.PathCount; path++)
+        {
+            Vector2 start = LevelGenerator.PointAt(_level, path, 24f);
+            DrawCircle(start, 16f, new Color(ColEdge.R, ColEdge.G, ColEdge.B, 0.5f));
+            DrawCircle(start, 24f, new Color(ColEdge.R, ColEdge.G, ColEdge.B, 0.12f));
+            float rot = _time * 1.1f + path * 0.7f;
+            DrawArc(start, 30f, rot, rot + 1.7f, 24, new Color(ColEdge.R, ColEdge.G, ColEdge.B, 0.60f), 2.5f);
+            DrawArc(start, 30f, rot + MathF.PI, rot + MathF.PI + 1.7f, 24, new Color(ColEdge.R, ColEdge.G, ColEdge.B, 0.42f), 2.5f);
+        }
 
-        // exit portal (pulsing amber)
+        // exit portal (pulsing amber) — shared trunk end
         Vector2 exit = LevelGenerator.PointAt(_level, _level.Length - 40f);
         float pulse = 0.7f + 0.3f * MathF.Sin(_time * 3f);
         DrawCircle(exit, 20f, new Color(1f, 0.5f, 0.2f, 0.55f * pulse));
         DrawCircle(exit, 34f, new Color(1f, 0.5f, 0.2f, 0.14f * pulse));
         DrawCircle(exit, 52f, new Color(1f, 0.5f, 0.2f, 0.06f * pulse));
 
-        // rotating portal rings (spawn cyan / exit amber)
-        float rot = _time * 1.1f;
-        DrawArc(start, 30f, rot, rot + 1.7f, 24, new Color(ColEdge.R, ColEdge.G, ColEdge.B, 0.60f), 2.5f);
-        DrawArc(start, 30f, rot + MathF.PI, rot + MathF.PI + 1.7f, 24, new Color(ColEdge.R, ColEdge.G, ColEdge.B, 0.42f), 2.5f);
+        // rotating portal rings (exit amber)
         float rot2 = -_time * 0.9f;
         DrawArc(exit, 40f, rot2, rot2 + 1.5f, 24, new Color(1f, 0.55f, 0.25f, 0.55f * pulse), 2.5f);
         DrawArc(exit, 40f, rot2 + MathF.PI, rot2 + MathF.PI + 1.5f, 24, new Color(1f, 0.55f, 0.25f, 0.38f * pulse), 2.5f);
 
-        // energy flow along the route (shows travel direction)
+        // energy flow along every route (shows travel direction)
         const int flow = 12;
-        for (int k = 0; k < flow; k++)
+        for (int path = 0; path < _level.PathCount; path++)
         {
-            float s = (_time * 110f + k * _level.Length / flow) % _level.Length;
-            Vector2 fp = LevelGenerator.PointAt(_level, s);
-            float tw = 0.5f + 0.5f * MathF.Sin(_time * 4f + k * 1.7f);
-            DrawCircle(fp, 4f, new Color(_pal.Glow.R, _pal.Glow.G, _pal.Glow.B, 0.12f + 0.16f * tw));
+            float plen = _level.LengthAt(path);
+            for (int k = 0; k < flow; k++)
+            {
+                float s = (_time * 110f + k * plen / flow) % plen;
+                Vector2 fp = LevelGenerator.PointAt(_level, path, s);
+                float tw = 0.5f + 0.5f * MathF.Sin(_time * 4f + k * 1.7f);
+                DrawCircle(fp, 4f, new Color(_pal.Glow.R, _pal.Glow.G, _pal.Glow.B, 0.12f + 0.16f * tw));
+            }
         }
 
         // next-wave hint
         if (!_waveActive && !_finished && _waveIndex < _level.Waves.Count - 1)
         {
+            Vector2 start0 = LevelGenerator.PointAt(_level, 24f);
             float r = 20f + 10f * MathF.Sin(_time * 5f);
-            DrawCircle(start, r + 8f, new Color(1f, 0.6f, 0.25f, 0.10f));
+            DrawCircle(start0, r + 8f, new Color(1f, 0.6f, 0.25f, 0.10f));
+        }
+    }
+
+    // ------------------------------------------------------- combo + banners
+    private void DrawComboAndBanner()
+    {
+        if (_bannerT > 0f && _bannerText.Length > 0)
+        {
+            float a = Math.Clamp(_bannerT / 0.5f, 0f, 1f) * Math.Clamp((2.4f - _bannerT) / 0.25f, 0f, 1f);
+            DrawString(ThemeDB.FallbackFont, new Vector2(960f, 148f), _bannerText,
+                HorizontalAlignment.Center, -1f, 42,
+                new Color(_bannerColor.R, _bannerColor.G, _bannerColor.B, a));
+        }
+        if (_combo >= 5)
+        {
+            float a = Math.Clamp(_comboT / 0.6f, 0f, 1f);
+            int size = (int)(30f * (1f + 0.05f * MathF.Sin(_time * 10f)));
+            DrawString(ThemeDB.FallbackFont, new Vector2(960f, 208f),
+                $"COMBO ×{_combo}   COINS +{Math.Min(_combo, 40) * 2.5f:F0}%",
+                HorizontalAlignment.Center, -1f, size,
+                new Color(0.30f, 0.91f, 1.00f, 0.85f * a));
         }
     }
 

@@ -322,7 +322,8 @@ public partial class Game : Node2D
             SpotIndex = spotIndex,
             Pos = _level.Spots[spotIndex],
             Invested = cost,
-            PathS = LevelGenerator.NearestPathDist(_level, _level.Spots[spotIndex]),
+            PathS = LevelGenerator.NearestPathDist(_level, _level.Spots[spotIndex], out int path),
+            Path = path,
             Cooldown = 0.3f,
         };
         _towers.Add(t);

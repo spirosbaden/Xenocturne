@@ -22,11 +22,24 @@ public class LevelData
     public Vector2[] Path;
     public float[] Cumulative = Array.Empty<float>(); // cumulative length at each point
     public float Length;
+    // Twin rifts: extra branch polylines with their own sources. Each branch
+    // merges back into the main trunk near its end, so both sources end at the
+    // same guardian while forcing the player to cover two lanes. PathCount is
+    // 1 on ordinary sectors, 2 on twin-rift sectors (see IsTwinRift).
+    public Vector2[][] Branches = Array.Empty<Vector2[]>();
+    public float[][] BranchCum = Array.Empty<float[]>();
+    public float[] BranchLengths = Array.Empty<float>();
     public List<Vector2> Spots = new();               // tower build spots
     public List<WaveData> Waves = new();
     public float StartCoins;
     public int Lives;
     public string Title => $"SECTOR {Index + 1:000}";
+
+    public int PathCount => 1 + Branches.Length;
+    public bool IsTwinRift => Branches.Length > 0;
+    public Vector2[] PointsAt(int p) => p == 0 ? Path : Branches[p - 1];
+    public float[] CumAt(int p) => p == 0 ? Cumulative : BranchCum[p - 1];
+    public float LengthAt(int p) => p == 0 ? Length : BranchLengths[p - 1];
 }
 
 /// <summary>
@@ -46,6 +59,11 @@ public static class LevelGenerator
     public const float SpotMinDist = 95f;
     public const float SpotPathMin = 62f;
 
+    /// <summary>Twin-rift sectors: a second enemy source joins the main route and
+    /// merges back into one trunk. Every 5th sector from sector 8 on (1-based),
+    /// so the double-lane pressure arrives as a rhythm, not a wall.</summary>
+    public static bool IsTwinRift(int idx) => idx >= 7 && idx % 5 == 2;
+
     public static LevelData Generate(int index)
     {
         var rng = new RandomNumberGenerator();
@@ -54,6 +72,7 @@ public static class LevelGenerator
         var level = new LevelData { Index = index };
 
         BuildPath(level, rng, index);
+        if (IsTwinRift(index)) BuildBranch(level, rng);
         BuildSpots(level, rng, index);
         BuildWaves(level, rng, index);
 
@@ -111,15 +130,94 @@ public static class LevelGenerator
         dense[^1] = pts[^1];
 
         level.Path = dense.ToArray();
+        level.Cumulative = Cumulate(level.Path);
+        level.Length = level.Cumulative[^1];
+    }
+
+    private static float[] Cumulate(Vector2[] pts)
+    {
         float total = 0f;
-        var cum = new List<float>();
-        for (int i = 0; i < level.Path.Length; i++)
+        var cum = new List<float> { 0f };
+        for (int i = 1; i < pts.Length; i++)
         {
-            if (i > 0) total += level.Path[i].DistanceTo(level.Path[i - 1]);
+            total += pts[i].DistanceTo(pts[i - 1]);
             cum.Add(total);
         }
-        level.Cumulative = cum.ToArray();
-        level.Length = total;
+        return cum.ToArray();
+    }
+
+    /// <summary>Second source for twin-rift sectors: enters from the screen edge
+    /// farthest from the main source, weaves through the field and merges into
+    /// the main trunk at ~62-78% of its length, sharing the tail after that.</summary>
+    private static void BuildBranch(LevelData level, RandomNumberGenerator rng)
+    {
+        Vector2[] main = level.Path;
+        int merge = Math.Clamp((int)Math.Round(main.Length * rng.RandfRange(0.62f, 0.78f)), 8, main.Length - 4);
+        Vector2 join = main[merge];
+        Vector2 src = main[0];
+
+        var candidates = new[]
+        {
+            new Vector2(OffL, rng.RandfRange(FieldTop + 60f, FieldBottom - 60f)),
+            new Vector2(OffR, rng.RandfRange(FieldTop + 60f, FieldBottom - 60f)),
+            new Vector2(rng.RandfRange(240f, ViewW - 240f), OffT),
+            new Vector2(rng.RandfRange(240f, ViewW - 240f), OffB),
+        };
+        Vector2 start = candidates[0];
+        float best = -1f;
+        foreach (var c in candidates)
+        {
+            float d = c.DistanceTo(src);
+            if (d > best) { best = d; start = c; }
+        }
+
+        var ctrl = new List<Vector2> { start };
+        int wps = 2 + rng.RandiRange(0, 2);
+        for (int i = 0; i < wps; i++)
+        {
+            float t = (i + 1f) / (wps + 1f);
+            Vector2 p = start.Lerp(join, t) + new Vector2(rng.RandfRange(-220f, 220f), rng.RandfRange(-160f, 160f));
+            p.X = Math.Clamp(p.X, 60f, ViewW - 60f);
+            p.Y = Math.Clamp(p.Y, FieldTop + 40f, FieldBottom - 40f);
+            ctrl.Add(p);
+        }
+        ctrl.Add(join);
+
+        // same organic curve treatment as the main path
+        var dense = new List<Vector2>();
+        for (int i = 0; i < ctrl.Count - 1; i++)
+        {
+            dense.Add(ctrl[i]);
+            Vector2 mid = (ctrl[i] + ctrl[i + 1]) * 0.5f;
+            mid += new Vector2(rng.RandfRange(-26f, 26f), rng.RandfRange(-40f, 40f));
+            mid.X = Math.Clamp(mid.X, 40f, ViewW - 40f);
+            mid.Y = Math.Clamp(mid.Y, FieldTop + 40f, FieldBottom - 40f);
+            dense.Add(mid);
+        }
+        dense.Add(ctrl[^1]);
+        for (int pass = 0; pass < 2; pass++)
+        {
+            var smoothed = new List<Vector2> { dense[0] };
+            for (int i = 0; i < dense.Count - 1; i++)
+            {
+                Vector2 a = dense[i], b = dense[i + 1];
+                smoothed.Add(a * 0.75f + b * 0.25f);
+                smoothed.Add(a * 0.25f + b * 0.75f);
+            }
+            smoothed.Add(dense[^1]);
+            dense = smoothed;
+        }
+        dense[0] = ctrl[0];
+        dense[^1] = join;
+
+        // shared trunk after the merge point
+        var pts = new List<Vector2>(dense);
+        for (int i = merge + 1; i < main.Length; i++) pts.Add(main[i]);
+        var arr = pts.ToArray();
+
+        level.Branches = new[] { arr };
+        level.BranchCum = new[] { Cumulate(arr) };
+        level.BranchLengths = new[] { level.BranchCum[0][^1] };
     }
 
     // ------------------------------------------------------------ path families
@@ -271,12 +369,15 @@ public static class LevelGenerator
         int attempts = 0;
         // Generous attempt budget: with exact path rejection (no more proxy skips)
         // candidates that fall on parallel lanes get filtered out more often.
-        while (level.Spots.Count < targetSpots && attempts < 900)
+        // Spots are sampled along EVERY path so twin-rift branches get coverage.
+        while (level.Spots.Count < targetSpots && attempts < 1400)
         {
             attempts++;
-            float t = rng.RandfRange(0.08f, 0.94f) * level.Length;
-            Vector2 p = PointAt(level, t);
-            Vector2 dir = DirectionAt(level, t);
+            int path = level.PathCount > 1 ? rng.RandiRange(0, level.PathCount - 1) : 0;
+            float plen = level.LengthAt(path);
+            float t = rng.RandfRange(0.08f, 0.94f) * plen;
+            Vector2 p = PointAt(level, path, t);
+            Vector2 dir = DirectionAt(level, path, t);
             Vector2 normal = new Vector2(-dir.Y, dir.X).Normalized();
             float side = rng.Randf() < 0.5f ? -1f : 1f;
             float dist = rng.RandfRange(PathWidth * 1.5f, PathWidth * 3.4f);
@@ -295,10 +396,12 @@ public static class LevelGenerator
         }
     }
 
-    public static Vector2 PointAt(LevelData level, float dist)
+    public static Vector2 PointAt(LevelData level, float dist) => PointAt(level, 0, dist);
+
+    public static Vector2 PointAt(LevelData level, int path, float dist)
     {
-        dist = Math.Clamp(dist, 0f, level.Length - 0.01f);
-        var cum = level.Cumulative;
+        var cum = level.CumAt(path);
+        dist = Math.Clamp(dist, 0f, level.LengthAt(path) - 0.01f);
         // binary search
         int lo = 0, hi = cum.Length - 1;
         while (lo < hi)
@@ -309,52 +412,70 @@ public static class LevelGenerator
         int i = Math.Max(1, lo);
         float segLen = cum[i] - cum[i - 1];
         float f = segLen <= 0.0001f ? 0f : (dist - cum[i - 1]) / segLen;
-        return level.Path[i - 1].Lerp(level.Path[i], f);
+        var pts = level.PointsAt(path);
+        return pts[i - 1].Lerp(pts[i], f);
     }
 
-    public static Vector2 DirectionAt(LevelData level, float dist)
+    public static Vector2 DirectionAt(LevelData level, float dist) => DirectionAt(level, 0, dist);
+
+    public static Vector2 DirectionAt(LevelData level, int path, float dist)
     {
-        dist = Math.Clamp(dist, 0f, level.Length - 0.01f);
-        Vector2 a = PointAt(level, Math.Max(0f, dist - 6f));
-        Vector2 b = PointAt(level, Math.Min(level.Length, dist + 6f));
+        float len = level.LengthAt(path);
+        dist = Math.Clamp(dist, 0f, len - 0.01f);
+        Vector2 a = PointAt(level, path, Math.Max(0f, dist - 6f));
+        Vector2 b = PointAt(level, path, Math.Min(len, dist + 6f));
         return (b - a).Normalized();
     }
 
     public static float DistanceToPath(LevelData level, Vector2 p)
     {
-        // Exact minimum distance to the polyline. A endpoint-average proxy is NOT
-        // safe here: on long segments (horizontal lanes) the proxy stays large even
-        // when p sits right on the segment, which let build spots land on the path.
+        // Exact minimum distance to the polyline of EVERY path (twin rifts
+        // included). A endpoint-average proxy is NOT safe here: on long
+        // segments (horizontal lanes) the proxy stays large even when p sits
+        // right on the segment, which let build spots land on the path.
         float best = float.MaxValue;
-        for (int i = 0; i < level.Path.Length - 1; i++)
+        for (int path = 0; path < level.PathCount; path++)
         {
-            Vector2 a = level.Path[i], b = level.Path[i + 1];
-            Vector2 ab = b - a;
-            float len2 = ab.LengthSquared();
-            float t = len2 <= 0.0001f ? 0f : Math.Clamp((p - a).Dot(ab) / len2, 0f, 1f);
-            float d = (a + ab * t).DistanceTo(p);
-            if (d < best) best = d;
+            var pts = level.PointsAt(path);
+            for (int i = 0; i < pts.Length - 1; i++)
+            {
+                Vector2 a = pts[i], b = pts[i + 1];
+                Vector2 ab = b - a;
+                float len2 = ab.LengthSquared();
+                float t = len2 <= 0.0001f ? 0f : Math.Clamp((p - a).Dot(ab) / len2, 0f, 1f);
+                float d = (a + ab * t).DistanceTo(p);
+                if (d < best) best = d;
+            }
         }
         return best;
     }
 
-    /// <summary>Distance along path of the closest point to p (for barrier placement).</summary>
-    public static float NearestPathDist(LevelData level, Vector2 p)
+    /// <summary>Distance along path of the closest point to p (for barrier
+    /// placement); also reports WHICH path was closest so barriers land on the
+    /// lane the tower actually guards.</summary>
+    public static float NearestPathDist(LevelData level, Vector2 p, out int path)
     {
         float bestDist = float.MaxValue;
         float bestS = 0f;
-        for (int i = 0; i < level.Path.Length - 1; i++)
+        path = 0;
+        for (int pi = 0; pi < level.PathCount; pi++)
         {
-            Vector2 a = level.Path[i], b = level.Path[i + 1];
-            Vector2 ab = b - a;
-            float len2 = ab.LengthSquared();
-            float t = len2 <= 0.0001f ? 0f : Math.Clamp((p - a).Dot(ab) / len2, 0f, 1f);
-            Vector2 proj = a + ab * t;
-            float d = proj.DistanceTo(p);
-            if (d < bestDist)
+            var pts = level.PointsAt(pi);
+            var cum = level.CumAt(pi);
+            for (int i = 0; i < pts.Length - 1; i++)
             {
-                bestDist = d;
-                bestS = level.Cumulative[i] + ab.Length() * t;
+                Vector2 a = pts[i], b = pts[i + 1];
+                Vector2 ab = b - a;
+                float len2 = ab.LengthSquared();
+                float t = len2 <= 0.0001f ? 0f : Math.Clamp((p - a).Dot(ab) / len2, 0f, 1f);
+                Vector2 proj = a + ab * t;
+                float d = proj.DistanceTo(p);
+                if (d < bestDist)
+                {
+                    bestDist = d;
+                    bestS = cum[i] + ab.Length() * t;
+                    path = pi;
+                }
             }
         }
         return bestS;
@@ -401,6 +522,9 @@ public static class LevelGenerator
             float budget = Balance.WaveBudget(index, w);
             // Later waves in a level get a bigger share.
             budget *= 1f + w * 0.12f;
+            // Twin rifts split the swarm across two sources: nudge the budget up
+            // so the double lane reads as pressure, not as free halves.
+            if (IsTwinRift(index)) budget *= 1.15f;
 
             var wave = new WaveData();
             float remaining = budget;

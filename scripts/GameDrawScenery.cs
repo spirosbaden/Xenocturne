@@ -31,11 +31,15 @@ public partial class Game : Node2D
         new() { SkyTop = new(0.008f, 0.012f, 0.030f), SkyBottom = new(0.020f, 0.045f, 0.100f), Horizon = new(0.35f, 0.60f, 1.00f), Rim = new(0.45f, 0.60f, 0.85f), Glow = new(0.45f, 0.75f, 1.00f) },
         // gold dust
         new() { SkyTop = new(0.022f, 0.014f, 0.006f), SkyBottom = new(0.070f, 0.045f, 0.012f), Horizon = new(1.00f, 0.70f, 0.25f), Rim = new(0.75f, 0.60f, 0.35f), Glow = new(1.00f, 0.75f, 0.35f) },
+        // abyssal teal (deep-sea night)
+        new() { SkyTop = new(0.004f, 0.016f, 0.026f), SkyBottom = new(0.010f, 0.060f, 0.080f), Horizon = new(0.15f, 0.75f, 0.85f), Rim = new(0.35f, 0.70f, 0.75f), Glow = new(0.25f, 0.90f, 0.95f) },
+        // rose ember dusk
+        new() { SkyTop = new(0.020f, 0.006f, 0.020f), SkyBottom = new(0.070f, 0.020f, 0.045f), Horizon = new(1.00f, 0.35f, 0.45f), Rim = new(0.80f, 0.45f, 0.55f), Glow = new(1.00f, 0.45f, 0.55f) },
     };
 
     private bool _sceneryCached;
     private Palette _pal;
-    private int _celestial;              // 0 ringed planet, 1 crescent, 2 twin suns, 3 nebula, 4 comet
+    private int _celestial;              // 0 ringed planet, 1 crescent, 2 twin suns, 3 nebula, 4 comet, 5 eclipse, 6 aurora, 7 meteor shower
     private Vector2 _celestialPos;
     private float _celestialSeed;
     private Vector2[] _farRidge, _nearRidge;
@@ -52,7 +56,7 @@ public partial class Game : Node2D
 
         _pal = Palettes[rng.RandiRange(0, Palettes.Length - 1)];
 
-        _celestial = (int)rng.RandiRange(0, 4);
+        _celestial = (int)rng.RandiRange(0, 7);
         _celestialPos = new Vector2(rng.RandfRange(260f, 1660f), rng.RandfRange(170f, 430f));
         _celestialSeed = rng.Randf() * 10f;
 
@@ -263,6 +267,48 @@ public partial class Game : Node2D
                     float a0 = _celestialSeed + i * 1.3f;
                     DrawArc(_celestialPos, rr, a0, a0 + 2.2f, 40,
                         new Color(_pal.Rim.R, _pal.Rim.G, _pal.Rim.B, 0.10f + 0.04f * (3 - i)), 18f - i * 3f);
+                }
+                break;
+            }
+            case 5: // eclipse: dark disc swallowing a corona
+            {
+                float r = 40f;
+                DrawCircle(_celestialPos, r * 1.6f, new Color(h.R, h.G, h.B, 0.10f));
+                DrawCircle(_celestialPos, r * 1.16f, new Color(1f, 0.95f, 0.85f, 0.55f), false, 3f);
+                DrawCircle(_celestialPos, r, new Color(0.010f, 0.012f, 0.022f, 0.96f));
+                break;
+            }
+            case 6: // aurora curtains (slow animated waves)
+            {
+                for (int k = 0; k < 3; k++)
+                {
+                    var pts = new List<Vector2>();
+                    float baseY = 170f + k * 70f;
+                    for (float x = 0f; x <= 1920f; x += 120f)
+                    {
+                        float y = baseY
+                            + MathF.Sin(x * 0.004f + _time * 0.5f + k * 2.1f) * 60f
+                            + MathF.Sin(x * 0.011f - _time * 0.3f + k) * 24f;
+                        pts.Add(new Vector2(x, y));
+                    }
+                    DrawPolyline(pts.ToArray(),
+                        new Color(_pal.Glow.R, _pal.Glow.G, _pal.Glow.B, 0.10f - k * 0.025f), 26f - k * 6f);
+                }
+                break;
+            }
+            case 7: // meteor shower: streaks fading across the sky
+            {
+                for (int k = 0; k < 6; k++)
+                {
+                    float ph = _celestialSeed + k * 1.37f;
+                    float prog = (0.10f + 0.03f * (k % 3)) * _time * 0.1f + ph;
+                    prog -= MathF.Floor(prog);
+                    Vector2 head = new(260f + (1500f - 260f) * (1f - prog) + k * 46f,
+                        -80f + (620f + 80f) * prog);
+                    float a = MathF.Sin(prog * MathF.PI);
+                    DrawLine(head, head + new Vector2(150f, -75f),
+                        new Color(0.85f, 0.92f, 1f, 0.45f * a), 2.5f);
+                    DrawCircle(head, 3f, new Color(1f, 1f, 1f, 0.8f * a));
                 }
                 break;
             }

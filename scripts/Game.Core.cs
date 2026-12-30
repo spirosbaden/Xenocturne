@@ -18,7 +18,7 @@ public partial class Game : Node2D
     private float _waveTimer;
     private bool _waveActive;
     private float _waveTime;
-    private readonly List<(float t, EnemyKind kind)> _spawnQueue = new();
+    private readonly List<(float t, EnemyKind kind, int lane, int elite)> _spawnQueue = new();
     private int _spawnCursor;
     private float _timeScale = 1f;
     private bool _finished;
@@ -31,6 +31,8 @@ public partial class Game : Node2D
     {
         public bool Active;
         public int Kind;
+        public int PathIdx;        // which route lane this enemy walks (twin rifts)
+        public int Elite;          // 0 none, 1 swift, 2 juggernaut, 3 hoarder
         public float S;          // distance along path
         public float Hp, MaxHp;
         public float Speed;
@@ -104,6 +106,7 @@ public partial class Game : Node2D
         public float BarrierTimer = Balance.BarrierPeriod;
         public float RateBuff;
         public float PathS;
+        public int Path;          // route lane this tower guards (twin rifts)
         public float Invested;
         public float Anim;
         public float LastFire = -10f;
@@ -132,6 +135,22 @@ public partial class Game : Node2D
     private Tower _selectedTower;
     private Vector2 _mouse = new(-9999, -9999);
 
+    // ------------------------------------------------- retention juice state
+    private int _combo;            // consecutive kills inside the combo window
+    private float _comboT;         // seconds left in the combo window
+    private int _waveLeaks;        // leaks this wave (gates the perfect bonus)
+    private bool _eliteSeen;       // first champion of this sector already announced
+    private string _bannerText = "";
+    private Color _bannerColor;
+    private float _bannerT;        // banner ttl
+
+    private void SetBanner(string text, Color color)
+    {
+        _bannerText = text;
+        _bannerColor = color;
+        _bannerT = 2.4f;
+    }
+
     // -------------------------------------------------------------- setup
     public override void _Ready()
     {
@@ -142,6 +161,8 @@ public partial class Game : Node2D
         _lives = _level.Lives;
         _waveTimer = 6f;
         BuildUi();
+        if (_level.IsTwinRift)
+            SetBanner("TWIN RIFTS — TWO SOURCES CONVERGE", Ui.Cyan);
 
         if (_autoPlay)
         {
@@ -234,23 +255,32 @@ public partial class Game : Node2D
         return _sparkHigh++;
     }
 
-    private void SpawnEnemy(EnemyKind kind)
+    private void SpawnEnemy(EnemyKind kind, int lane, int elite)
     {
         int slot = AllocEnemy();
         ref Enemy e = ref _enemies[slot];
         e = default;
         e.Active = true;
         e.Kind = (int)kind;
+        e.PathIdx = lane;
+        e.Elite = elite;
         e.Scale = 1f; // `default` zeroes Scale; shards set their own below
         float hpMul = Balance.HpScale(_level.Index) * (1f + Math.Max(0, _waveIndex) * 0.05f);
         e.MaxHp = e.Hp = Balance.EnemyHp[(int)kind] * hpMul;
         e.Speed = Balance.EnemySpeed[(int)kind] * Balance.SpeedScale(_level.Index);
         e.Reward = Balance.RewardFor((int)kind) * (1f + _level.Index * 0.004f);
+        // champion affixes: trade a handicap for a fatter purse
+        switch (elite)
+        {
+            case 1: e.Speed *= 1.45f; e.Reward *= 2.2f; break;                       // swift
+            case 2: e.MaxHp *= 2.4f; e.Hp = e.MaxHp; e.Speed *= 0.85f; e.Reward *= 3f; break; // juggernaut
+            case 3: e.Reward *= 4f; break;                                           // hoarder
+        }
         e.Phase = (float)_rand.NextDouble() * 10f;
         e.Lane = ((float)_rand.NextDouble() - 0.5f) * 18f;
         e.S = -_rand.NextSingle() * 30f;
         e.Tmr = Balance.PhasehoundRevealTime;
-        e.Pos = LevelGenerator.PointAt(_level, Math.Max(0, e.S));
+        e.Pos = LevelGenerator.PointAt(_level, lane, Math.Max(0, e.S));
         if (kind == EnemyKind.Leviathan) Sfx.Play("moan", -7f, 0.9f); // the boss arrives
         _activeEnemies++;
     }
@@ -265,7 +295,14 @@ public partial class Game : Node2D
         if (rewarded)
         {
             _kills++;
-            _fieldCoins += (int)e.Reward;
+            // combo chain: consecutive kills inside the window stack a coin
+            // multiplier (up to +100% at 40) — keeps aggressive play rewarding
+            _combo++;
+            _comboT = 3.2f;
+            if (_combo is 10 or 20 or 30 or 40)
+                SetBanner($"COMBO ×{_combo} — COINS +{_combo * 2.5f:F0}%", Ui.Cyan);
+            float comboMul = 1f + Math.Min(_combo, 40) * 0.025f;
+            _fieldCoins += (int)(e.Reward * comboMul);
             EmitSparks(e.Pos, 6, e.Kind);
             Sfx.KillThrottled();
             if (!e.Child && e.Kind == (int)EnemyKind.Splitter) SplitShards(e);
@@ -285,6 +322,7 @@ public partial class Game : Node2D
             c.Active = true;
             c.Kind = parent.Kind;
             c.Child = true;
+            c.PathIdx = parent.PathIdx;
             c.Scale = 0.55f;
             c.S = parent.S + (i == 0 ? -14f : 14f);
             c.MaxHp = c.Hp = Balance.EnemyHp[parent.Kind] * hpMul * 0.45f;
@@ -292,7 +330,7 @@ public partial class Game : Node2D
             c.Reward = parent.Reward * 0.5f;
             c.Phase = (float)_rand.NextDouble() * 10f;
             c.Lane = parent.Lane + (i == 0 ? -8f : 8f);
-            c.Pos = LevelGenerator.PointAt(_level, Math.Max(0, c.S));
+            c.Pos = LevelGenerator.PointAt(_level, c.PathIdx, Math.Max(0, c.S));
             _activeEnemies++;
         }
     }
@@ -309,6 +347,7 @@ public partial class Game : Node2D
             c.Active = true;
             c.Kind = (int)EnemyKind.Zephyr;
             c.Child = true;
+            c.PathIdx = parent.PathIdx;
             c.Scale = 0.6f;
             c.S = parent.S + (i - 1) * 16f;
             c.MaxHp = c.Hp = Balance.EnemyHp[(int)EnemyKind.Zephyr] * hpMul * 0.5f;
@@ -317,7 +356,7 @@ public partial class Game : Node2D
             c.Tmr = Balance.PhasehoundRevealTime;
             c.Phase = (float)_rand.NextDouble() * 10f;
             c.Lane = parent.Lane + (i - 1) * 10f;
-            c.Pos = LevelGenerator.PointAt(_level, Math.Max(0, c.S));
+            c.Pos = LevelGenerator.PointAt(_level, c.PathIdx, Math.Max(0, c.S));
             _activeEnemies++;
         }
     }
@@ -374,6 +413,14 @@ public partial class Game : Node2D
         UpdateTowers(dt);
         UpdateShots(dt);
         UpdateEffects(dt);
+
+        // combo window decay + banner ttl
+        if (_comboT > 0f)
+        {
+            _comboT -= dt;
+            if (_comboT <= 0f) _combo = 0;
+        }
+        if (_bannerT > 0f) _bannerT -= dt;
         QueueRedraw();
     }
 
@@ -390,7 +437,7 @@ public partial class Game : Node2D
         _waveTime += dt;
         while (_spawnCursor < _spawnQueue.Count && _spawnQueue[_spawnCursor].t <= _waveTime)
         {
-            SpawnEnemy(_spawnQueue[_spawnCursor].kind);
+            SpawnEnemy(_spawnQueue[_spawnCursor].kind, _spawnQueue[_spawnCursor].lane, _spawnQueue[_spawnCursor].elite);
             _spawnCursor++;
         }
 
@@ -401,6 +448,15 @@ public partial class Game : Node2D
             {
                 _waveActive = false;
                 _waveTimer = 9f;
+                // clean-sweep bonus: no leak all wave = extra purse + banner
+                if (_waveLeaks == 0 && _waveIndex > 0)
+                {
+                    int bonus = 20 + _waveIndex * 6;
+                    _fieldCoins += bonus;
+                    SetBanner($"PERFECT WAVE  +{bonus}", Ui.Amber);
+                    Sfx.Play("coin", -3f, 1.15f);
+                }
+                _waveLeaks = 0;
             }
         }
     }
@@ -424,16 +480,39 @@ public partial class Game : Node2D
         _spawnCursor = 0;
         _waveActive = true;
         _waveTime = 0f;
+        _waveLeaks = 0;
         Sfx.Play("echo", -9f, 0.8f); // the swarm answers from afar
         float t = 0f;
+        int block = 0; // twin-rift lane pattern: blocks of 4 alternate sources
         foreach (var g in _level.Waves[_waveIndex].Groups)
         {
             for (int i = 0; i < g.Count; i++)
             {
-                _spawnQueue.Add((t, g.Kind));
+                int lane = 0;
+                if (_level.PathCount > 1 && g.Kind != EnemyKind.Leviathan)
+                    lane = (block++ / 4) % _level.PathCount;
+                _spawnQueue.Add((t, g.Kind, lane, 0));
                 t += g.Interval;
             }
             t += 1.1f;
+        }
+
+        // Champions: from sector 15 one spawn per wave rolls elite (fatter purse,
+        // visible ring). Announced once per sector so the first one lands as a beat.
+        if (_level.Index >= 14 && _spawnQueue.Count > 0 &&
+            _rand.NextDouble() < 0.30 + _level.Index * 0.004)
+        {
+            int pick = _rand.Next(_spawnQueue.Count);
+            if (_spawnQueue[pick].kind != EnemyKind.Leviathan)
+            {
+                int affix = 1 + _rand.Next(3);
+                _spawnQueue[pick] = (_spawnQueue[pick].t, _spawnQueue[pick].kind, _spawnQueue[pick].lane, affix);
+                if (!_eliteSeen)
+                {
+                    _eliteSeen = true;
+                    SetBanner("A CHAMPION WALKS AMONG THEM", new Color(1f, 0.35f, 0.3f));
+                }
+            }
         }
         Sfx.Play("barrier", -10f, 0.7f);
     }

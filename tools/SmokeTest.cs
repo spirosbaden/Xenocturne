@@ -22,6 +22,20 @@ public partial class SmokeTest : SceneTree
             if (lvl.Waves.Count < 6)
             { GD.PrintErr($"level {idx}: waves={lvl.Waves.Count}"); failures++; }
 
+            // twin-rift sectors: second source must merge into the main trunk
+            bool twin = LevelGenerator.IsTwinRift(idx);
+            if (twin != lvl.IsTwinRift)
+            { GD.PrintErr($"level {idx}: twin-rift flag mismatch"); failures++; }
+            if (twin)
+            {
+                if (lvl.Branches[0].Length < 10 || lvl.BranchLengths[0] < 400f)
+                { GD.PrintErr($"level {idx}: bad branch (points={lvl.Branches[0].Length}, len={lvl.BranchLengths[0]:F0})"); failures++; }
+                if (!lvl.Branches[0][^1].IsEqualApprox(lvl.Path[^1]))
+                { GD.PrintErr($"level {idx}: branch does not share the main trunk end"); failures++; }
+            }
+            else if (lvl.PathCount != 1)
+            { GD.PrintErr($"level {idx}: unexpected extra paths"); failures++; }
+
             int totalEnemies = 0;
             foreach (var w in lvl.Waves)
                 foreach (var g in w.Groups)

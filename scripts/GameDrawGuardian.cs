@@ -26,7 +26,7 @@ public partial class Game : Node2D
         {
             ref Enemy e = ref _enemies[i];
             if (!e.Active || e.S < 0f) continue;
-            closest = Math.Min(closest, _level.Length - e.S);
+            closest = Math.Min(closest, _level.LengthAt(e.PathIdx) - e.S);
         }
         float threat = closest < float.MaxValue ? Math.Clamp(1f - closest / 500f, 0f, 1f) : 0f;
         bool won = _finished && _lives > 0;

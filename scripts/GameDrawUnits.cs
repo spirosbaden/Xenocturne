@@ -99,6 +99,17 @@ public partial class Game : Node2D
                 case (int)EnemyKind.Titan: DrawTitan(e, r); break;
             }
 
+            // champion ring: pulsing halo marks elite spawns (swift/juggernaut/hoarder)
+            if (e.Elite != 0)
+            {
+                Color ec = e.Elite == 1 ? new Color(0.40f, 0.90f, 1.00f)
+                         : e.Elite == 2 ? new Color(1.00f, 0.30f, 0.25f)
+                         : new Color(1.00f, 0.75f, 0.30f);
+                float pr = r * 1.55f + MathF.Sin(_time * 6f + e.Phase) * 2.5f;
+                DrawCircle(e.Pos, pr, new Color(ec.R, ec.G, ec.B, 0.10f));
+                DrawCircle(e.Pos, pr, new Color(ec.R, ec.G, ec.B, 0.55f), false, 2f);
+            }
+
             // hit flash
             if (e.Flash > 0f)
                 DrawCircle(e.Pos, r * 1.3f, new Color(1f, 1f, 1f, Math.Min(0.5f, e.Flash * 4f)));
@@ -140,7 +151,7 @@ public partial class Game : Node2D
 
     private void DrawStalker(Enemy e, float r)
     {
-        Vector2 dir = LevelGenerator.DirectionAt(_level, Math.Max(0f, e.S));
+        Vector2 dir = LevelGenerator.DirectionAt(_level, e.PathIdx, Math.Max(0f, e.S));
         float angle = MathF.Atan2(dir.Y, dir.X);
         float ca = MathF.Cos(angle), sa = MathF.Sin(angle);
         float hop = -MathF.Abs(MathF.Sin(e.Phase * 2.4f)) * 9f;
@@ -260,7 +271,7 @@ public partial class Game : Node2D
         }
 
         // oriented shard body
-        Vector2 dir = LevelGenerator.DirectionAt(_level, Math.Max(0f, e.S));
+        Vector2 dir = LevelGenerator.DirectionAt(_level, e.PathIdx, Math.Max(0f, e.S));
         float angle = MathF.Atan2(dir.Y, dir.X);
         float ca = MathF.Cos(angle), sa = MathF.Sin(angle);
         var body = new Vector2[]
@@ -309,7 +320,7 @@ public partial class Game : Node2D
     /// <summary>Fast flyer dart with speed streaks (sector 20).</summary>
     private void DrawZephyr(Enemy e, float r)
     {
-        Vector2 dir = LevelGenerator.DirectionAt(_level, Math.Max(0f, e.S));
+        Vector2 dir = LevelGenerator.DirectionAt(_level, e.PathIdx, Math.Max(0f, e.S));
         float angle = MathF.Atan2(dir.Y, dir.X);
         float ca = MathF.Cos(angle), sa = MathF.Sin(angle);
         Vector2 p = e.Pos + new Vector2(0, -18f + MathF.Sin(e.Phase * 4f) * 4f);
@@ -364,7 +375,7 @@ public partial class Game : Node2D
     /// <summary>Phase hound: flickers between solid and phased (sector 40).</summary>
     private void DrawPhasehound(Enemy e, float r)
     {
-        Vector2 dir = LevelGenerator.DirectionAt(_level, Math.Max(0f, e.S));
+        Vector2 dir = LevelGenerator.DirectionAt(_level, e.PathIdx, Math.Max(0f, e.S));
         float angle = MathF.Atan2(dir.Y, dir.X);
         float ca = MathF.Cos(angle), sa = MathF.Sin(angle);
         Vector2 o = e.Pos;
@@ -546,7 +557,7 @@ public partial class Game : Node2D
 
     private void DrawLeviathan(Enemy e, float r)
     {
-        Vector2 dir = LevelGenerator.DirectionAt(_level, Math.Max(0f, e.S));
+        Vector2 dir = LevelGenerator.DirectionAt(_level, e.PathIdx, Math.Max(0f, e.S));
         float angle = MathF.Atan2(dir.Y, dir.X);
         float ca = MathF.Cos(angle), sa = MathF.Sin(angle);
         Vector2 o = e.Pos;

@@ -7,7 +7,10 @@ Xenocturne is a mobile-first tower defense game (Godot 4.7.2, C# / .NET 9) where
 ## Features
 
 - **150 procedural sectors** — deterministic seeded tracks in 5 topology families (meander, switchback, hairpin, vertical, organic) that rotate so consecutive levels never repeat a layout; turns and waves grow with progress (+1 turn every 5 sectors, +1 wave every 6, capped).
-- **Per-level scenery** — each sector gets its own sky palette, celestial signature (ringed planet, crescent, twin suns, nebula, comet), parallax silhouette layers with rim light, drifting motes and a soft vignette.
+- **Per-level scenery** — each sector gets its own sky palette (8 now) and celestial
+  signature (ringed planet, crescent, twin suns, nebula, comet, **eclipse, aurora
+  curtains, meteor shower**), parallax silhouette layers with rim light, drifting
+  motes and a soft vignette.
 - **6 tower systems** — Aegis Pillar (pulse + light barriers), Resonance Crystal (piercing beam), Silent Watcher (long-range marksman), Stasis Node (slow field), Plasma Lobber (splash + burning pools), Resonance Spire (support aura).
 - **16 enemy species with real mechanics** — the core roster (Swarm, Stalker, Flyer, Tank, Leviathan boss, armored **Bulwark**, regenerating **Wraith**, splitting **Splitter**) plus **a new species every 10 sectors from sector 20**: **Zephyr** (fast flyer), **Mender** (heals allies), **Phasehound** (phases out, untargetable), **Golem** (colossus), **Broodmother** (bursts into progeny), **Shade** (evasion), **Overlord** (speed/regen aura) and **Titan** (apex walker). Deeper tracks demand upgrades and deliberate tower composition.
 - **The guardian at the goal** — a lone silhouette stands where the route ends, waving for help: calm halo when safe, panic and flinch as enemies close in, arms raised on victory. You are saving someone.
@@ -17,6 +20,7 @@ Xenocturne is a mobile-first tower defense game (Godot 4.7.2, C# / .NET 9) where
 - **Built for phones** — object pooling, batched primitive drawing, `gl_compatibility` renderer, 1920×1080 landscape, touch-first input with debounce.
 - **Adjustable mix** — main-menu SETTINGS has independent volume sliders for **alien voices** (calls, ambience) and **weapon fire** (shots, impacts); both persist in the save.
 - **Cinematic start** — engine-level boot splash plus a one-time menu fade-in (black → stars → title → buttons); no default engine screen at launch.
+- **Hooks that keep you playing** — twin-rift sectors (two sources converging), combo coin chains, perfect-wave bonuses and champion elites with fatter purses.
 
 ## Tech
 
