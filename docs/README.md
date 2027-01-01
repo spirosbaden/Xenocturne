@@ -154,3 +154,9 @@ Everything lives in `scripts/TowerData.cs` (class `Balance`):
   `Balance.RewardFor` (hp / armor / leak / speed + mechanic bonuses, scaled by
   `RewardScale`). New-species mechanics live in the `MenderHeal*`, `Phasehound*`,
   `ShadeEvadeChance`, `Overlord*`, `BroodCount` constants.
+- **Adaptive economy**: `LevelGenerator.ComputeEconomy` models a solid run's spend
+  (coverage towers + one upgrade step per wave, nudged by twin rifts and sector index)
+  into `LevelData.RequiredCoins`, then sets `LevelData.IncomeScale` (clamped to
+  [0.25, 1]) so start coins + expected kills + clean-sweep bonuses land at 115% of it.
+  Kill rewards and perfect-wave bonuses are multiplied by that scale; lean early
+  sectors are never cut (scale clamps at 1).

@@ -33,6 +33,12 @@ public class LevelData
     public List<WaveData> Waves = new();
     public float StartCoins;
     public int Lives;
+    // Adaptive economy: RawKillReward is the summed base kill reward of the whole
+    // sector; IncomeScale trims live inflow so total income lands at ~115% of the
+    // modelled spend of a solid run (RequiredCoins) — see LevelGenerator.ComputeEconomy.
+    public float RawKillReward;
+    public float IncomeScale = 1f;
+    public float RequiredCoins;
     public string Title => $"SECTOR {Index + 1:000}";
 
     public int PathCount => 1 + Branches.Length;
@@ -78,7 +84,33 @@ public static class LevelGenerator
 
         level.StartCoins = Balance.StartCoins(index);
         level.Lives = Balance.Lives;
+        ComputeEconomy(level);
         return level;
+    }
+
+    /// <summary>Adaptive economy. A solid run spends roughly an opening build of
+    /// coverage towers plus one upgrade step per wave. We model that spend, aim
+    /// the total inflow (start coins + expected kills incl. combo/elite expectation
+    /// + assumed clean sweeps) at 115% of it, and normalise kill rewards by the
+    /// resulting scale — late tracks stop drowning the player in surplus while
+    /// lean early tracks are never cut (the scale clamps at 1).</summary>
+    private static void ComputeEconomy(LevelData level)
+    {
+        int idx = level.Index;
+        float twinMul = level.IsTwinRift ? 1.2f : 1f;
+        int towers = Math.Clamp((int)Math.Ceiling(level.Length / 500f) + (level.IsTwinRift ? 2 : 0), 4, 10) + idx / 50;
+        float required = towers * Balance.BuildCost[0];
+        for (int w = 1; w < level.Waves.Count; w++)
+            required += (100f + 40f * w) * (1f + idx * 0.012f) * twinMul;
+        level.RequiredCoins = required;
+
+        float killIncome = level.RawKillReward * 1.15f * 1.08f; // combo average + elite expectation
+        float sweepIncome = 0f;
+        for (int w = 1; w < level.Waves.Count; w++)
+            sweepIncome += (20f + 6f * w) * 0.6f;               // assume 60% clean waves
+        float target = required * 1.15f;
+        float scale = (target - level.StartCoins) / Math.Max(1f, killIncome + sweepIncome);
+        level.IncomeScale = Math.Clamp(scale, 0.25f, 1f);
     }
 
     private static void BuildPath(LevelData level, RandomNumberGenerator rng, int index)
@@ -539,7 +571,9 @@ public static class LevelGenerator
                 {
                     var escort = available[(int)rng.RandiRange(0, available.Count - 1)];
                     wave.Groups.Add(new SpawnGroup { Kind = escort, Count = 6 + index / 12, Interval = 0.8f });
+                    level.RawKillReward += (6 + index / 12) * Balance.RewardFor((int)escort) * (1f + index * 0.004f);
                 }
+                level.RawKillReward += leviathans * Balance.RewardFor((int)EnemyKind.Leviathan) * (1f + index * 0.004f);
                 level.Waves.Add(wave);
                 continue;
             }
@@ -575,6 +609,7 @@ public static class LevelGenerator
                 float interval = Math.Max(0.28f, 0.62f - w * 0.015f) * pace;
                 wave.Groups.Add(new SpawnGroup { Kind = kind, Count = count, Interval = interval });
                 remaining -= count * unit;
+                level.RawKillReward += count * Balance.RewardFor((int)kind) * (1f + index * 0.004f);
             }
             level.Waves.Add(wave);
         }

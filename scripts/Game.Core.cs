@@ -169,6 +169,8 @@ public partial class Game : Node2D
             _timeScale = 3f;
             _waveTimer = 0.5f; // get combat going fast for headless tests
             CallDeferred(nameof(AutoBuildDebug));
+            GD.Print($"[AUTOPLAY] sector {RequestedLevelIndex + 1}: required={_level.RequiredCoins:F0} " +
+                     $"rawKill={_level.RawKillReward:F0} incomeScale={_level.IncomeScale:F2} start={_fieldCoins}");
         }
         if (System.Environment.GetEnvironmentVariable("XENO_INPUTTEST") == "1")
             CallDeferred(nameof(RunInputTest));
@@ -268,7 +270,7 @@ public partial class Game : Node2D
         float hpMul = Balance.HpScale(_level.Index) * (1f + Math.Max(0, _waveIndex) * 0.05f);
         e.MaxHp = e.Hp = Balance.EnemyHp[(int)kind] * hpMul;
         e.Speed = Balance.EnemySpeed[(int)kind] * Balance.SpeedScale(_level.Index);
-        e.Reward = Balance.RewardFor((int)kind) * (1f + _level.Index * 0.004f);
+        e.Reward = Balance.RewardFor((int)kind) * (1f + _level.Index * 0.004f) * _level.IncomeScale;
         // champion affixes: trade a handicap for a fatter purse
         switch (elite)
         {
@@ -451,7 +453,7 @@ public partial class Game : Node2D
                 // clean-sweep bonus: no leak all wave = extra purse + banner
                 if (_waveLeaks == 0 && _waveIndex > 0)
                 {
-                    int bonus = 20 + _waveIndex * 6;
+                    int bonus = (int)((20 + _waveIndex * 6) * _level.IncomeScale);
                     _fieldCoins += bonus;
                     SetBanner($"PERFECT WAVE  +{bonus}", Ui.Amber);
                     Sfx.Play("coin", -3f, 1.15f);

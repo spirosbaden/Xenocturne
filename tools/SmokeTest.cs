@@ -36,6 +36,14 @@ public partial class SmokeTest : SceneTree
             else if (lvl.PathCount != 1)
             { GD.PrintErr($"level {idx}: unexpected extra paths"); failures++; }
 
+            // adaptive economy: income scale inside the clamped band, rewards accumulated
+            if (lvl.IncomeScale < 0.25f || lvl.IncomeScale > 1f)
+            { GD.PrintErr($"level {idx}: IncomeScale out of range ({lvl.IncomeScale:F2})"); failures++; }
+            if (lvl.RawKillReward <= 0f)
+            { GD.PrintErr($"level {idx}: RawKillReward not accumulated"); failures++; }
+            if (lvl.RequiredCoins <= lvl.StartCoins * 0.5f)
+            { GD.PrintErr($"level {idx}: required model degenerate ({lvl.RequiredCoins:F0} vs start {lvl.StartCoins})"); failures++; }
+
             int totalEnemies = 0;
             foreach (var w in lvl.Waves)
                 foreach (var g in w.Groups)
